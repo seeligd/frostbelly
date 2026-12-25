@@ -10,6 +10,7 @@ struct SceneFrame {
     var fov: Float = 1.05
     var racerPosition = V3.zero
     var player = RacerVisual(), others: [RacerVisual] = []
+    var hidesPlayer = false        // seen through the racer's eyes; the shadow stays
     var speed: Float = 0            // 0...1, drives edge blur
     var flash: Float = 0
     /// Fish in flight towards the racer: index to position and progress.
@@ -499,7 +500,7 @@ final class Renderer {
             e.setVertexBuffer(arena, offset: uniformOffset, index: 0); e.setFragmentBuffer(arena, offset: uniformOffset, index: 0)
             e.setFragmentTexture(noiseTexture, index: 2); e.setFragmentTexture(trailTexture, index: 3); e.setFragmentTexture(shadowMap, index: 4)
             e.setFrontFacing(.counterClockwise); e.setCullMode(.back); e.setDepthStencilState(depthWrite)
-            e.setRenderPipelineState(pipe.character); e.setFragmentBuffer(arena, offset: player.uniforms, index: 2); drawCharacter(e, player); drawFur(e, player)
+            if !s.hidesPlayer { e.setRenderPipelineState(pipe.character); e.setFragmentBuffer(arena, offset: player.uniforms, index: 2); drawCharacter(e, player); drawFur(e, player) }
             for (i, r) in others.enumerated() {
                 e.setCullMode(.back); e.setRenderPipelineState(s.others[i].ghost > 0 ? pipe.ghost : pipe.character)
                 e.setFragmentBuffer(arena, offset: r.uniforms, index: 2); drawCharacter(e, r); drawFur(e, r)

@@ -20,6 +20,7 @@ class Settings(context: Context) {
     private val store = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
     var course: String? get() = store.getString("course", null); set(v) = store.edit().putString("course", v).apply()
     var animal: Int get() = store.getInt("animal", 0).coerceIn(0, 2); set(v) = store.edit().putInt("animal", v).apply()
+    var view: Int get() = store.getInt("view", 0).coerceIn(0, 2); set(v) = store.edit().putInt("view", v).apply()
     var tilt: Boolean get() = store.getBoolean("tilt", false); set(v) = store.edit().putBoolean("tilt", v).apply()
     var sensitivity: Float get() = store.getFloat("sensitivity", 1f); set(v) = store.edit().putFloat("sensitivity", v).apply()
     var seenTutorial: Boolean get() = store.getBoolean("seenTutorial", false); set(v) = store.edit().putBoolean("seenTutorial", v).apply()

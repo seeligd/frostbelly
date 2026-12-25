@@ -62,6 +62,16 @@ final class ControlsTests: XCTestCase {
         XCTAssertTrue(app.buttons["race"].waitForExistence(timeout: 5))
     }
 
+    /// The button steps through all three views and comes back to the first.
+    func testCameraButtonChangesTheView() {
+        let app = XCUIApplication(); app.launchArguments = ["--demo", "-course", "lantern-lakes"]; app.launch()
+        let view = app.buttons["view"], pause = app.buttons["pause"]; XCTAssertTrue(view.waitForExistence(timeout: 20)); sleep(7)
+        XCTAssertEqual(view.frame.midX, pause.frame.midX, accuracy: 1); XCTAssertGreaterThan(view.frame.minY, pause.frame.maxY)
+        let first = view.value as? String; var seen: [String] = []
+        for i in 0..<3 { seen.append(view.value as? String ?? ""); sleep(2); shot("view-\(i)-\(seen[i])"); view.tap() }
+        XCTAssertEqual(Set(seen), ["Behind", "High and far", "First person"]); XCTAssertEqual(view.value as? String, first)
+    }
+
     /// Messages replace each other quickly here, short then long, which once squeezed the long one into an ellipsis.
     func testMessagesAreNeverCutOff() {
         let app = XCUIApplication(); app.launchArguments = ["--demo", "--messages", "-course", "aurora-plunge"]; app.launch()
@@ -69,7 +79,7 @@ final class ControlsTests: XCTestCase {
         let window = app.windows.firstMatch.frame, message = app.staticTexts["message"].firstMatch
         for i in 0..<16 {
             shot("message-\(i)")
-            if message.exists { XCTAssertTrue(window.contains(message.frame), message.label) }
+            if message.exists { XCTAssertTrue(window.contains(message.frame), message.label); XCTAssertLessThan(message.frame.midY, window.height * 0.36, message.label) }
         }
     }
 

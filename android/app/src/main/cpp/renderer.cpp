@@ -367,7 +367,7 @@ bool Renderer::draw(World &w, const SceneFrame &s) {
 
     VkClearValue clears[3]{}; begin(scenePass, sceneFrame, full.width, full.height, 2, clears); VkViewport view{0, float(vh), float(vw), -float(vh), 0, 1}; vkCmdSetViewport(c, 0, 1, &view); VkRect2D cut{{0, 0}, {vw, vh}}; vkCmdSetScissor(c, 0, 1, &cut);
     // Roughly front to back, so hidden pixels are never shaded.
-    scene(player.uniforms); use(character); drawCharacter(player); if (player.layers) { use(fur); drawMesh(c, M, player.pelt, uint32_t(player.layers)); } if (s.ghost) { scene(other.uniforms); use(ghost); drawCharacter(other); }
+    scene(player.uniforms); if (!s.hidesPlayer) { use(character); drawCharacter(player); if (player.layers) { use(fur); drawMesh(c, M, player.pelt, uint32_t(player.layers)); } } if (s.ghost) { scene(other.uniforms); use(ghost); drawCharacter(other); }
     use(object); for (int i = 0; i < lookCount; i++) drawList(c, M, models.scenery[i][0], visible[i][0]); drawList(c, M, models.fish, fishes); for (int i = 0; i < 3; i++) drawList(c, M, models.powers[i], powerLists[i]);
     for (int i = 0; i < 2; i++) drawList(c, M, models.flags[i], propLists[i]); drawList(c, M, models.spire, spires); for (int l = 1; l < 3; l++) for (int i = 0; i < lookCount; i++) drawList(c, M, models.scenery[i][l], visible[i][l]); drawList(c, M, models.shrub, bushes);
     for (int i = 0; i < 2; i++) drawList(c, W, w.gates[i], propLists[i + 2]); drawList(c, W, w.structures, still); drawList(c, W, w.paint, still);

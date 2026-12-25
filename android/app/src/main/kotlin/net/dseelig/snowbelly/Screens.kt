@@ -18,7 +18,7 @@ import android.widget.TextView
 /** What a screen can ask for. */
 interface Host {
     val settings: Settings; val controls: Controls; val hud: Hud; val courses: List<Course>
-    fun open(sheet: Sheet?); fun start(); fun pick(course: Course); fun choose(animal: Animal); fun steeringChanged()
+    fun open(sheet: Sheet?); fun start(); fun pick(course: Course); fun choose(animal: Animal); fun nextView(); fun steeringChanged()
 }
 enum class Sheet { HELP, SETTINGS, COURSES }
 
@@ -62,7 +62,7 @@ class RaceScreen(host: Host, context: Context, private val safe: Edges) : Screen
     private val middle = (safe.sideRight - safe.sideLeft) / 2f; private var words: View? = null; private var said = 0; private var world = -1; private var drawn = ""; private var ticks = 0
     init {
         val m = dp(MARGIN); setPadding(m + safe.sideLeft, m, m + safe.sideRight, m)
-        val top = LinearLayout(context).apply { gravity = Gravity.TOP; addView(context.round(R.drawable.pause, "Pause") { Native.act(Act.PAUSE) }, LinearLayout.LayoutParams(dp(48), dp(48)).apply { marginEnd = dp(14) }); addView(LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; addView(time, LinearLayout.LayoutParams(-2, -2)); addView(fish, LinearLayout.LayoutParams(-2, -2).apply { topMargin = dp(5) }) }); addView(context.row(8, boost, jump, magnet), LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(18) }) }
+        val top = LinearLayout(context).apply { gravity = Gravity.TOP; addView(LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; addView(context.round(R.drawable.pause, "Pause") { Native.act(Act.PAUSE) }, LinearLayout.LayoutParams(dp(48), dp(48))); addView(context.round(R.drawable.camera, "Change view") { host.nextView() }, LinearLayout.LayoutParams(dp(48), dp(48)).apply { topMargin = dp(12) }) }, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(14) }); addView(LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; addView(time, LinearLayout.LayoutParams(-2, -2)); addView(fish, LinearLayout.LayoutParams(-2, -2).apply { topMargin = dp(5) }) }); addView(context.row(8, boost, jump, magnet), LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(18) }) }
         addView(top, at(Gravity.TOP or Gravity.START)); addView(map, at(Gravity.TOP or Gravity.END)); addView(context.row(4, speed, context.label("km/h", 15, 700, shadow = true)).apply { gravity = Gravity.BOTTOM; translationX = middle }, at(Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL))
         addView(LinearLayout(context).apply { addView(brake, LinearLayout.LayoutParams(dp(78), dp(78))); addView(paddle, LinearLayout.LayoutParams(dp(78), dp(78)).apply { marginStart = dp(14) }) }, at(Gravity.BOTTOM or Gravity.END)); count.translationX = middle; addView(count, at(Gravity.CENTER))
     }
@@ -72,7 +72,8 @@ class RaceScreen(host: Host, context: Context, private val safe: Edges) : Screen
         if (ticks++ % 4 != 0) return     // text and map do not need 120 updates a second
         val key = "${h.time}${h.fish}${h.speed}${h.d}"; if (key != drawn) { drawn = key; time.text = raceTime(h.time); fish.text = "${h.fish}"; speed.text = "${h.speed}"; map.show(h) }
         boost.left = h.boost; jump.left = h.superJump; magnet.left = h.magnet; val alpha = if (h.canPaddle) 1f else 0.4f; if (paddle.alpha != alpha) paddle.alpha = alpha
-        if (h.message != said) { said = h.message; words?.let(::removeView); words = null; val text = Native.message(); if (said != 0 && text.isNotEmpty()) words = Headline(context, text, 66f).also { it.translationX = middle; addView(it, at(Gravity.CENTER)); pop(it) } }
+        // Near the top, clear of the racer, and between the clock and the map.
+        if (h.message != said) { said = h.message; words?.let(::removeView); words = null; val text = Native.message(); if (said != 0 && text.isNotEmpty()) words = Headline(context, text, 66f).also { it.translationX = middle; addView(it, at(Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply { topMargin = dp(42); marginStart = dp(150); marginEnd = dp(150) }); pop(it) } }
     }
     private fun pop(v: View) { v.scaleX = 0.6f; v.scaleY = 0.6f; v.alpha = 0.3f; v.animate().scaleX(1f).scaleY(1f).alpha(1f).setDuration(220).setInterpolator(OvershootInterpolator()) }
     companion object { const val MARGIN = 22 }
@@ -132,7 +133,7 @@ class SettingsScreen(host: Host, context: Context) : Screen(host, context) {
     init {
         touch.tap { set(false) }; tilt.tap { set(true) }; val done = context.primary("Done", R.drawable.tick) { host.open(null) }; main = done
         val slider = SeekBar(context).apply { max = 130; progress = ((host.settings.sensitivity - 0.5f) * 100).toInt(); contentDescription = "Sensitivity"; setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener { override fun onProgressChanged(s: SeekBar, v: Int, user: Boolean) { if (user) { host.settings.sensitivity = 0.5f + v / 100f; host.controls.send() } }; override fun onStartTrackingTouch(s: SeekBar) {}; override fun onStopTrackingTouch(s: SeekBar) {} }) }
-        val keys = GridLayout(context).apply { columnCount = 2; for ((a, b) in listOf("Steer" to "← →  or  A D", "Jump (hold for more)" to "Space", "Brake / Paddle" to "↓ ↑  or  S W", "Tricks in the air" to "↑ ↓  Q E  Space", "Pause" to "Esc")) { addView(context.label(a, 14, 500), GridLayout.LayoutParams().apply { setGravity(Gravity.START); setMargins(0, dp(3), dp(30), dp(3)) }); addView(context.label(b, 14, 700), GridLayout.LayoutParams().apply { setGravity(Gravity.END); setMargins(0, dp(3), 0, dp(3)) }) } }
+        val keys = GridLayout(context).apply { columnCount = 2; for ((a, b) in listOf("Steer" to "← →  or  A D", "Jump (hold for more)" to "Space", "Brake / Paddle" to "↓ ↑  or  S W", "Tricks in the air" to "↑ ↓  Q E  Space", "Change view" to "C", "Pause" to "Esc")) { addView(context.label(a, 14, 500), GridLayout.LayoutParams().apply { setGravity(Gravity.START); setMargins(0, dp(3), dp(30), dp(3)) }); addView(context.label(b, 14, 700), GridLayout.LayoutParams().apply { setGravity(Gravity.END); setMargins(0, dp(3), 0, dp(3)) }) } }
         val main = context.column(13, context.row(18, context.label("Steering", 16, 600), context.row(4, touch, tilt).apply { setPadding(dp(4), dp(4), dp(4), dp(4)); background = shape(INK.alpha(0.6f)) }), LinearLayout(context).apply { gravity = Gravity.CENTER; addView(context.label("Sensitivity", 16, 600)); addView(slider, LinearLayout.LayoutParams(dp(280), dp(40)).apply { marginStart = dp(10) }) },
             help)
         val hasKeys = resources.configuration.keyboard == Configuration.KEYBOARD_QWERTY

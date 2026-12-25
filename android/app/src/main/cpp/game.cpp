@@ -66,6 +66,8 @@ void Game::look(float dx, float dy, float dt) {
     if (dt > 0) orbit.spin = lerp(orbit.spin, clamp(-dx * 0.0075f / dt, -4, 4), 0.4f);
 }
 void Game::zoom(float k) { orbit.held = orbit.moved = true; orbit.rest = 0; orbit.spin = 0; orbit.zoom = clamp(orbit.zoom / max(0.2f, k), 0.6f, 5); }
+/// Cuts to and from first person, rather than flying through the racer.
+void Game::see(View v) { if (v != view && (v == View::eyes || view == View::eyes)) cameraReady = false; view = v; }
 void Game::pause() { if (phase == Phase::racing || phase == Phase::countdown) phase = Phase::paused; }
 void Game::resume() { if (phase == Phase::paused) phase = racer->state.elapsed > 0 ? Phase::racing : Phase::countdown; }
 void Game::quit() { reset(); phase = Phase::title; }
@@ -181,7 +183,10 @@ void Game::effects(const RacerState &s, float dt) {
 }
 
 void Game::moveCamera(const RacerState &s, float dt) {
-    V3 target, look, facing = RacerState::direction(s.heading), moving = s.speed() > 2 ? normalize(V3{s.velocity.x, 0, s.velocity.z} + facing * 2) : facing; float stiffness = 7; bool title = phase == Phase::title;
+    V3 target, look, facing = RacerState::direction(s.heading), moving = s.speed() > 2 ? normalize(V3{s.velocity.x, 0, s.velocity.z} + facing * 2) : facing; float stiffness = 7; bool title = phase == Phase::title, eyes = view == View::eyes && !title && !racer->state.finished, roofed = false;
+    // Under a roof the high view comes down behind the racer.
+    for (float ahead : {-10.f, 0.f, 12.f}) if (auto t = course.tunnelPath(s.distance() + ahead)) roofed |= t->covered && fabs(s.position.x - t->x) < Tunnel::half + 6 && s.position.y < t->floor + Tunnel::headroom;
+    float wantWide = view == View::high && !roofed ? 1 : 0; wide = cameraReady ? wide + (wantWide - wide) * (1 - std::exp(-3 * dt)) : wantWide;
     if (title) {
         // Drifts round the racer on its own, and picks up again a few seconds after being let go.
         if (!orbit.held) { orbit.rest += dt; orbit.turn += (orbit.spin + 0.16f * smoothstep(2, 4, orbit.rest + (orbit.moved ? 0 : 9))) * dt; orbit.spin *= std::exp(-3.5f * dt); }
@@ -190,11 +195,13 @@ void Game::moveCamera(const RacerState &s, float dt) {
         look = s.position + V3{0, 0.42f, 0} + V3{sin(a) * sin(e), -cos(e), cos(a) * sin(e)} * (0.09f * r); stiffness = orbit.held ? 22 : 9;      // aims below the racer, who sits between the name and the buttons
     } else if (racer->state.finished) {
         float a = finishClock * 0.35f + 0.5f; target = s.position + V3{sin(a) * 4.6f, 1.5f, cos(a) * 4.6f}; look = s.position + V3{0, 0.55f, 0}; stiffness = 2.5f;
+    } else if (eyes) {
+        float slope = clamp(s.velocity.y / max(6.f, s.speed()), -0.65f, 0.35f); target = s.position + moving * 0.35f + V3{0, 0.80f, 0}; look = target + moving * 10 + V3{0, slope * 8.5f - 0.6f, 0}; stiffness = 30;
     } else {
-        float back = 3.9f + 1.2f * smoothstep(8, 32, s.speed()), slope = clamp(s.velocity.y / max(6.f, s.speed()), -0.65f, 0.2f);
-        target = s.position - moving * back + V3{0, 1.85f - slope * back * 0.80f, 0}; look = s.position + moving * 7.5f + V3{0, 0.65f + slope * 6.2f, 0};
+        float back = lerp(3.9f, 7.6f, wide) + lerp(1.2f, 2, wide) * smoothstep(8, 32, s.speed()), slope = clamp(s.velocity.y / max(6.f, s.speed()), -0.65f, 0.2f);
+        target = s.position - moving * back + V3{0, lerp(1.85f, 4.2f, wide) - slope * back * 0.80f, 0}; look = s.position + moving * 7.5f + V3{0, 0.65f + slope * 6.2f, 0};
     }
-    float want = title ? 0.86f : 0.98f + 0.30f * smoothstep(8, 34, s.speed());
+    float want = title ? 0.86f : (eyes ? 1.08f : 0.98f) + 0.30f * smoothstep(8, 34, s.speed());
     if (!cameraReady) { cameraPos = target; cameraDir = normalize(look - target); fov = want; cameraReady = true; }
     else {
         // Follow in the racer's frame so the camera never lags behind at speed.
@@ -206,7 +213,7 @@ void Game::moveCamera(const RacerState &s, float dt) {
     if (auto t = course.tunnelPath(-cameraPos.z); !title && t && t->covered && fabs(s.position.x - t->x) < Tunnel::half + 6 && s.position.y < t->floor + Tunnel::headroom && fabs(cameraPos.x - t->x) < 7) {
         cameraPos.x = clamp(cameraPos.x, t->x - 3, t->x + 3); cameraPos.y = min(cameraPos.y, t->floor + 4.2f);
     }
-    cameraPos.y = max(cameraPos.y, course.surface(cameraPos.x, cameraPos.z).height + 0.75f); shake = max(0.f, shake - dt * 1.7f);
+    cameraPos.y = max(cameraPos.y, course.surface(cameraPos.x, cameraPos.z).height + (eyes ? 0.5f : 0.75f)); scene.hidesPlayer = view == View::eyes && !title && (eyes || distance(cameraPos, s.position + V3{0, 0.4f, 0}) < 1.8f); shake = max(0.f, shake - dt * 1.7f);
     scene.camera = cameraPos + V3{sin(clock * 71), sin(clock * 83 + 1), sin(clock * 67 + 2)} * (shake * shake * 0.35f);
     scene.forward = cameraDir; scene.roll = title ? 0 : puppet.lean * 0.16f; scene.fov = fov;
 }

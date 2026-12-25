@@ -22,7 +22,8 @@ A downhill belly-sliding racer for iPhone, iPad and Mac (OS 27, Apple silicon). 
 
 ## Controls
 Drag on the left to steer (or tilt, in Settings); tap or flick up to jump, hold and release to jump higher; flick in the air for tricks, or tap for the character's signature move; Brake and Paddle buttons.
-Keyboard: arrows or WASD, Space, Q/E to spin, Space in the air for the signature move, Esc. Game controllers work too (right stick for tricks).
+The camera button steps through three views: behind, high and far, and first person.
+Keyboard: arrows or WASD, Space, Q/E to spin, Space in the air for the signature move, C for the view, Esc. Game controllers work too (right stick for tricks, Y for the view).
 
 ## TestFlight
 `python3 scripts/testflight.py --version 0.1.0 --build 1` archives both platforms locally; `--upload` sends them.

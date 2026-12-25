@@ -11,6 +11,16 @@ final class Game {
         var place = SIMD2<Float>.zero, ghost: SIMD2<Float>?, trail: [SIMD2<Float>] = [] }
     /// How the title screen looks at the demo run. Dragging turns and lifts the view, pinching zooms.
     struct Orbit { var turn: Float = 2.5, lift: Float = 0.20, zoom: Float = 1, held = false, moved = false, rest: Float = 0, spin: Float = 0 }
+    /// Where a race is seen from. The camera button steps through them in this order.
+    enum View: Int, CaseIterable {
+        case behind, high, eyes
+        var name: String { switch self { case .behind: "Behind"; case .high: "High and far"; case .eyes: "First person" } }
+    }
+    private(set) var view = View(rawValue: UserDefaults.standard.integer(forKey: "view")) ?? .behind
+    func nextView() {
+        let old = view; view = View(rawValue: view.rawValue + 1) ?? .behind; UserDefaults.standard.set(view.rawValue, forKey: "view")
+        if old == .eyes || view == .eyes { cameraReady = false }        // cut, rather than fly through the racer
+    }
     struct Result: Equatable { var time: Float, fish: Int, tricks: Int, best: Float?, isBest: Bool, board: Leaderboard }        // best is the time to beat, before this run
 
     private(set) var character = Character.selected
@@ -46,6 +56,7 @@ final class Game {
     @ObservationIgnored private var cameraPos = V3.zero
     @ObservationIgnored private var cameraDir = V3(0, 0, -1)
     @ObservationIgnored private var cameraReady = false
+    @ObservationIgnored private var wide: Float = 0         // 0 close behind, 1 high and far
     @ObservationIgnored private var shake: Float = 0
     @ObservationIgnored private var fov: Float = 1.05
     @ObservationIgnored private var puppet = Puppet()
@@ -104,6 +115,7 @@ final class Game {
     func frame(_ rawDT: Float) -> SceneFrame {
         let dt = min(rawDT, 0.1)
         if input.consumePause() { phase == .paused ? resume() : pause() }
+        if input.consumeView(), phase == .racing || phase == .countdown { nextView() }
         if phase == .paused { scene.stamps = []; scene.resetTrail = false; audio?.update(speed: 0, slip: 0, ice: 0, airborne: true); return scene }
         clock += dt
         if phase != .racing { _ = input.takeFlick() }
@@ -175,7 +187,7 @@ final class Game {
         phase = .finished
     }
 
-    private func say(_ text: String) { message = text; messageClock = 1.3 }
+    private func say(_ text: String) { message = text; messageClock = 1.04 }
 
     private func handleEvents() {
         let live = phase == .racing, v = racer.state.velocity, p = racer.state.position
@@ -268,6 +280,11 @@ final class Game {
         let target: V3, look: V3
         let moving = s.speed > 2 ? simd_normalize(V3(s.velocity.x, 0, s.velocity.z) + RacerState.direction(s.heading) * 2) : RacerState.direction(s.heading)
         var stiffness: Float = 7
+        let eyes = view == .eyes && phase != .title && !racer.state.finished
+        // Under a roof the high view comes down behind the racer.
+        let roofed = [-10, 0, 12].contains { ahead in course.tunnelPath(s.distance + ahead).map { $0.covered && abs(s.position.x - $0.x) < Tunnel.half + 6 && s.position.y < $0.floor + Tunnel.headroom } ?? false }
+        let wantWide: Float = view == .high && !roofed ? 1 : 0
+        wide = cameraReady ? wide + (wantWide - wide) * (1 - exp(-3 * dt)) : wantWide
         if phase == .title {
             // Drifts round the racer on its own, and picks up again a few seconds after being let go.
             if !orbit.held {
@@ -279,13 +296,16 @@ final class Game {
         } else if racer.state.finished {
             let a = finishClock * 0.35 + 0.5
             target = s.position + V3(sin(a) * 4.6, 1.5, cos(a) * 4.6); look = s.position + V3(0, 0.55, 0); stiffness = 2.5
+        } else if eyes {
+            let slope = clamp(s.velocity.y / max(6, s.speed), -0.65, 0.35)
+            target = s.position + moving * 0.35 + V3(0, 0.80, 0); look = target + moving * 10 + V3(0, slope * 8.5 - 0.6, 0); stiffness = 30
         } else {
-            let back = 3.9 + 1.2 * smoothstep(8, 32, s.speed)
+            let back = lerp(3.9, 7.6, wide) + lerp(1.2, 2.0, wide) * smoothstep(8, 32, s.speed)
             let slope = clamp(s.velocity.y / max(6, s.speed), -0.65, 0.2)
-            target = s.position - moving * back + V3(0, 1.85 - slope * back * 0.80, 0)
+            target = s.position - moving * back + V3(0, lerp(1.85, 4.2, wide) - slope * back * 0.80, 0)
             look = s.position + moving * 7.5 + V3(0, 0.65 + slope * 6.2, 0)
         }
-        let wantFOV: Float = phase == .title ? 0.86 : 0.98 + 0.30 * smoothstep(8, 34, s.speed)
+        let wantFOV: Float = phase == .title ? 0.86 : (eyes ? 1.08 : 0.98) + 0.30 * smoothstep(8, 34, s.speed)
         if !cameraReady { cameraPos = target; cameraDir = simd_normalize(look - target); fov = wantFOV; cameraReady = true }
         else {
             // Follow in the racer's frame so the camera never lags behind at speed.
@@ -299,7 +319,8 @@ final class Game {
         if phase != .title, let t = course.tunnelPath(-cameraPos.z), t.covered, abs(s.position.x - t.x) < Tunnel.half + 6, s.position.y < t.floor + Tunnel.headroom, abs(cameraPos.x - t.x) < 7 {
             cameraPos.x = clamp(cameraPos.x, t.x - 3, t.x + 3); cameraPos.y = min(cameraPos.y, t.floor + 4.2)
         }
-        cameraPos.y = max(cameraPos.y, course.surface(x: cameraPos.x, z: cameraPos.z).height + 0.75)
+        cameraPos.y = max(cameraPos.y, course.surface(x: cameraPos.x, z: cameraPos.z).height + (eyes ? 0.5 : 0.75))
+        scene.hidesPlayer = view == .eyes && phase != .title && (eyes || simd_distance(cameraPos, s.position + V3(0, 0.4, 0)) < 1.8)
         shake = max(0, shake - dt * 1.7)
         let j = shake * shake * 0.35
         scene.camera = cameraPos + V3(sin(clock * 71), sin(clock * 83 + 1), sin(clock * 67 + 2)) * j

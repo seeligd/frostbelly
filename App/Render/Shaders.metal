@@ -442,8 +442,9 @@ struct ParticleOut { float4 position [[position]]; float2 uv; float4 color; floa
 vertex ParticleOut particleVertex(uint vid [[vertex_id]], uint iid [[instance_id]], constant FrameUniforms &u [[buffer(0)]],
                                   const device ParticleInstance *p [[buffer(1)]]) {
     float2 q = float2(vid & 1, vid >> 1) * 2 - 1; ParticleInstance i = p[iid];
-    float3 w = i.positionSize.xyz + (u.camRight.xyz * q.x + u.camUp.xyz * q.y) * i.positionSize.w;
-    return { u.viewProj * float4(w, 1), q, i.color, w };
+    float near = smoothstep(0.7, 3.0, distance(i.positionSize.xyz, u.camera.xyz));        // never a blob in front of the eyes
+    float3 w = i.positionSize.xyz + (u.camRight.xyz * q.x + u.camUp.xyz * q.y) * i.positionSize.w * near;
+    return { u.viewProj * float4(w, 1), q, float4(i.color.rgb, i.color.a * near), w };
 }
 
 /// Falling snow: a box of flakes that wraps around the camera, with no CPU work at all.

@@ -23,7 +23,7 @@ object Native {
 }
 
 /** In the same order as `Act` in engine.cpp. */
-enum class Act { FRONT, AWAY, CHOOSE, START, COUNTDOWN, PAUSE, RESUME, QUIT, REJOIN, LOOK, ZOOM, LET_GO, FLICK, HOP, DEMO, RATE }
+enum class Act { FRONT, AWAY, CHOOSE, START, COUNTDOWN, PAUSE, RESUME, QUIT, REJOIN, LOOK, ZOOM, LET_GO, FLICK, HOP, DEMO, RATE, SEE }
 enum class Phase { TITLE, TUTORIAL, COUNTDOWN, RACING, PAUSED, FINISHED }
 
 data class Course(val id: String, val name: String, val level: String)

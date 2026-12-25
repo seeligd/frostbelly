@@ -315,8 +315,8 @@ void main() {
 #ifdef particleVertex
 layout(location = 4) in vec4 positionSize; layout(location = 5) in vec4 tone; OUT(0) vec2 uv; OUT(1) vec4 tint; OUT(2) vec3 world;
 void main() {
-    uv = vec2(gl_VertexIndex & 1, gl_VertexIndex >> 1) * 2.0 - 1.0; tint = tone;
-    world = positionSize.xyz + (u.camRight.xyz * uv.x + u.camUp.xyz * uv.y) * positionSize.w; gl_Position = u.viewProj * vec4(world, 1);
+    uv = vec2(gl_VertexIndex & 1, gl_VertexIndex >> 1) * 2.0 - 1.0; float near = smoothstep(0.7, 3.0, distance(positionSize.xyz, u.camera.xyz)); tint = vec4(tone.rgb, tone.a * near);       // never a blob in front of the eyes
+    world = positionSize.xyz + (u.camRight.xyz * uv.x + u.camUp.xyz * uv.y) * positionSize.w * near; gl_Position = u.viewProj * vec4(world, 1);
 }
 #endif
 #ifdef snowfallVertex

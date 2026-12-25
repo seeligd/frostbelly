@@ -3,6 +3,8 @@
 #include "audio.h"
 #include "scene.h"
 
+/// Where a race is seen from. The camera button steps through them in this order.
+enum class View { behind, high, eyes };
 enum class Phase { title, tutorial, countdown, racing, paused, finished };
 
 /// Tilt, touch, keys and game controllers. Written by the UI thread, merged here into one `Input`.
@@ -33,12 +35,12 @@ public:
     struct HUD { float time = 0; int fish = 0, speed = 0; float progress = 0; int count = 3; bool canPaddle = true; float boost = 0, superJump = 0, magnet = 0; V2 place; std::optional<V2> ghost; std::vector<V2> trail; };
     struct Result { float time = 0; int fish = 0, tricks = 0; float best = -1; bool isBest = false; std::vector<Row> board; };
 
-    const Course &course; Phase phase = Phase::title; HUD hud; Result result; std::string message; int messages = 0, character = 0; float haptic = 0; bool autopilot = false;
+    const Course &course; Phase phase = Phase::title; HUD hud; Result result; std::string message; int messages = 0, character = 0; float haptic = 0; bool autopilot = false; View view = View::behind;
     float best = -1;
 
     Game(const Course &, const std::vector<Rig> &, Controls &, Audio &, Store &, int character);
     void start(bool tutorial); void beginCountdown(); void pause(); void resume(); void quit(); void returnToRun();
-    void look(float dx, float dy, float dt); void zoom(float k); void endLook() { orbit.held = false; }
+    void look(float dx, float dy, float dt); void zoom(float k); void see(View); void endLook() { orbit.held = false; }
     /// Developer captures: runs the race ahead without drawing it.
     void warp(float seconds) { for (float t = 0; t < seconds; t += 1.f / 60) frame(1.f / 60); }
     const SceneFrame &frame(float dt);
@@ -46,9 +48,9 @@ public:
 private:
     struct { float turn = 2.5f, lift = 0.20f, zoom = 1, rest = 0, spin = 0; bool held = false, moved = false; } orbit;
     const std::vector<Rig> &rigs; Controls &controls; Audio &audio; Store &store; std::optional<Racer> racer; RacerState previous; SceneFrame scene; Particles particles;
-    float accumulator = 0, countdown = 3, clock = 0, finishClock = 0, shake = 0, fov = 1.05f, runClock = 0, hudClock = 0, messageClock = 0;
+    float accumulator = 0, countdown = 3, clock = 0, finishClock = 0, wide = 0, shake = 0, fov = 1.05f, runClock = 0, hudClock = 0, messageClock = 0;
     V3 cameraPos, cameraDir{0, 0, -1}; bool cameraReady = false; Puppet puppet, ghostPuppet; std::optional<GhostRun> ghost; GhostRun recording{0}; Flick lastTrick = Flick::none; std::optional<V3> lastTrail; int route = 0; std::optional<V2> ghostPlace;
 
-    void reset(); void finish(); void say(std::string s) { message = std::move(s); messageClock = 1.3f; messages++; } void buzz(float k) { haptic = std::max(haptic, k); }
+    void reset(); void finish(); void say(std::string s) { message = std::move(s); messageClock = 1.04f; messages++; } void buzz(float k) { haptic = std::max(haptic, k); }
     RacerState interpolated(float t) const; void handleEvents(); void placeGhost(const RacerState &, float dt); void effects(const RacerState &, float dt); void moveCamera(const RacerState &, float dt); void updateHUD(const RacerState &, float dt);
 };

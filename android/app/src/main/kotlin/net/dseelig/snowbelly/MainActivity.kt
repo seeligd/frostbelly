@@ -38,10 +38,11 @@ class MainActivity : Activity(), Host, SurfaceHolder.Callback, Choreographer.Fra
         root.setOnApplyWindowInsetsListener { _, i -> measure(i); WindowInsets.CONSUMED }
         // The game draws fastest without any scaling, so ask for the panel's best speed up to 120.
         val best = display.supportedModes.filter { it.physicalWidth == display.mode.physicalWidth && it.refreshRate < 121 }.maxByOrNull { it.refreshRate }; hz = best?.refreshRate ?: display.refreshRate; if (best != null) window.attributes = window.attributes.apply { preferredDisplayModeId = best.modeId }
-        Native.act(Act.CHOOSE, settings.animal.toFloat()); val testing = BuildConfig.BUILD_TYPE != "release"; Native.load(intent.getStringExtra("course")?.takeIf { testing } ?: settings.course ?: "first-light"); if (testing) rehearse(); update()
+        Native.act(Act.CHOOSE, settings.animal.toFloat()); Native.act(Act.SEE, settings.view.toFloat()); val testing = BuildConfig.BUILD_TYPE != "release"; Native.load(intent.getStringExtra("course")?.takeIf { testing } ?: settings.course ?: "first-light"); if (testing) rehearse(); update()
     }
     /** For testing: `am start -n net.dseelig.snowbelly/.MainActivity --es course aurora-plunge --ei animal 2 --ef demo 20` watches a race that began 20 seconds ago. */
     private fun rehearse() {
+        intent.getIntExtra("view", -1).let { if (it >= 0) Native.act(Act.SEE, it.toFloat()) }
         intent.getIntExtra("animal", -1).let { if (it >= 0) Native.act(Act.CHOOSE, it.toFloat()) }; intent.getFloatExtra("demo", -1f).let { if (it >= 0) Native.act(Act.DEMO, it) }
     }
 
@@ -63,7 +64,7 @@ class MainActivity : Activity(), Host, SurfaceHolder.Callback, Choreographer.Fra
         // The race keeps the same margin on every side, unless the hole itself would touch something there.
         fun near(r: Rect?, vararg used: IntRange) = r != null && !r.isEmpty && used.any { r.top - px(6) < it.last && r.bottom + px(6) > it.first }
         val m = RaceScreen.MARGIN; val top = px(m); val bottom = height - px(m); val l = cut?.boundingRectLeft; val r = cut?.boundingRectRight
-        val left = if (near(l, top..px(m + 60))) max(0, l!!.right + px(6) - px(m)) else 0; val right = if (near(r, top..px(m + RouteMap.HEIGHT), px(0).let { bottom - px(78) }..bottom)) max(0, width - r!!.left + px(6) - px(m)) else 0
+        val left = if (near(l, top..px(m + 108))) max(0, l!!.right + px(6) - px(m)) else 0; val right = if (near(r, top..px(m + RouteMap.HEIGHT), px(0).let { bottom - px(78) }..bottom)) max(0, width - r!!.left + px(6) - px(m)) else 0
         val side = max(safe.left, safe.right)      // the same on both sides, so that menus stay in the middle
         if (BuildConfig.BUILD_TYPE != "release") android.util.Log.i("Snowbelly", "Cut-out ${cut?.boundingRects} in $width x $height: menus $side, race $left and $right")
         val now = Edges(side, side, left, right); if (now != edges) { edges = now; showing = null; update() }
@@ -96,6 +97,7 @@ class MainActivity : Activity(), Host, SurfaceHolder.Callback, Choreographer.Fra
     override fun start() = Native.act(Act.START, if (settings.seenTutorial) 0f else 1f)
     override fun pick(course: Course) { settings.course = course.id; Native.load(course.id); open(null) }
     override fun choose(animal: Animal) { settings.animal = animal.ordinal; Native.act(Act.CHOOSE, animal.ordinal.toFloat()) }
+    override fun nextView() { settings.view = (settings.view + 1) % 3; Native.act(Act.SEE, settings.view.toFloat()) }
     override fun steeringChanged() { controls.listen(true); controls.send() }
 
     // MARK: Back and keys
@@ -113,6 +115,7 @@ class MainActivity : Activity(), Host, SurfaceHolder.Callback, Choreographer.Fra
         val down = e.action == KeyEvent.ACTION_DOWN && e.repeatCount == 0; val racing = sheet == null && (hud.phase == Phase.COUNTDOWN || hud.phase == Phase.RACING)
         when (e.keyCode) {
             KeyEvent.KEYCODE_ESCAPE, KeyEvent.KEYCODE_BUTTON_START, KeyEvent.KEYCODE_P -> { if (down) goBack(); return true }
+            KeyEvent.KEYCODE_C, KeyEvent.KEYCODE_BUTTON_Y -> if (racing) { if (down) nextView(); return true }
             KeyEvent.KEYCODE_BUTTON_B -> if (!racing) { if (down) goBack(); return true }
             KeyEvent.KEYCODE_BUTTON_A, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_DPAD_CENTER -> if (!racing) { if (down) (currentFocus?.takeIf { it.isClickable && it.isAttachedToWindow } ?: screen?.main)?.performClick(); return true }
         }

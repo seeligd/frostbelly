@@ -18,7 +18,7 @@ static float since(Clock::time_point t) { return std::chrono::duration<float>(Cl
 class Engine {
     struct Loaded { std::unique_ptr<Course> course; std::unique_ptr<World> world; };
     AAssetManager *assets; std::string folder; std::vector<CourseSpec> specs; std::unique_ptr<Gpu> gpu; std::unique_ptr<Renderer> renderer; Loaded now; std::unique_ptr<Game> game; Audio audio; Controls controls; Store store;
-    std::mutex lock; std::condition_variable wake, finished; std::deque<std::function<void()>> jobs; uint64_t posted = 0, done = 0; bool active = false, loading = false, autopilot = false; float skip = 0; int who = 0; std::string wanted; float period = 1.f / 60, owed = 0, fps = 0;
+    std::mutex lock; std::condition_variable wake, finished; std::deque<std::function<void()>> jobs; uint64_t posted = 0, done = 0; bool active = false, loading = false, autopilot = false; float skip = 0; int who = 0; View view = View::behind; std::string wanted; float period = 1.f / 60, owed = 0, fps = 0;
     std::mutex shown; std::vector<float> hud = {-1}, outline, result; std::string message; int messages = 0, worlds = 0; float haptic = 0;
 
     void loop() {
@@ -55,7 +55,7 @@ class Engine {
         return o;
     }
     void swap(Loaded next) {
-        renderer->idle(); game.reset(); now.world.reset(); now = std::move(next); renderer->remakeTrail(); renderer->scale = 1; game = std::make_unique<Game>(*now.course, renderer->models.rigs, controls, audio, store, who); game->autopilot = autopilot; loading = false;
+        renderer->idle(); game.reset(); now.world.reset(); now = std::move(next); renderer->remakeTrail(); renderer->scale = 1; game = std::make_unique<Game>(*now.course, renderer->models.rigs, controls, audio, store, who); game->autopilot = autopilot; game->view = view; loading = false;
         if (autopilot) game->start(false); { std::lock_guard l(shown); outline = plan(*now.course); worlds++; } if (wanted != now.course->spec.id) load(wanted);
     }
 public:
@@ -71,12 +71,13 @@ public:
         }).detach();
     }
     void window(ANativeWindow *w, float hz) { post([=, this] { if (!w) { renderer->detach(); return; } ANativeWindow_setFrameRate(w, hz, ANATIVEWINDOW_FRAME_RATE_COMPATIBILITY_DEFAULT); renderer->attach(w); ANativeWindow_release(w); }, w == nullptr); }
-    enum Act { front, away, choose, start, countdown, pause, resume, quit, rejoin, look, zoom, letGo, flick, hop, demo, rate };
+    enum Act { front, away, choose, start, countdown, pause, resume, quit, rejoin, look, zoom, letGo, flick, hop, demo, rate, see };
     void act(int op, float a, float b, float c) {
         post([=, this] {
             switch (op) {
                 case rate: if (a > 1) { period = 1 / a; renderer->budget = 1000 / a; } return;
                 case front: active = true; audio.start(); return; case away: active = false; audio.stop(); if (game) { game->pause(); publish(); } return;
+                case see: view = View(int(clamp(a, 0, 2))); if (game) game->see(view); return;
                 case choose: who = int(clamp(a, 0, 2)); if (game) game->character = who; return; case flick: controls.flick = Flick(int(a)); return; case hop: controls.hop = 0.05f; return; case demo: autopilot = true; skip = a; if (game) { game->autopilot = true; game->start(false); } return; default: break;
             }
             if (!game) return;

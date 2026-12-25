@@ -33,7 +33,7 @@ struct Flying { int fish; V4 place; };      // position and progress
 
 struct SceneFrame {
     float time = 0, roll = 0, fov = 1.05f, speed = 0, flash = 0;
-    V3 camera, forward{0, 0, -1}, racer; Visual player; std::optional<Visual> ghost; std::vector<Flying> pulled;
+    V3 camera, forward{0, 0, -1}, racer; Visual player; bool hidesPlayer = false; std::optional<Visual> ghost; std::vector<Flying> pulled;
     std::vector<uint8_t> collected, taken; std::vector<Stamp> stamps; std::vector<Instance> particles; bool resetTrail = false;
 };
 

@@ -23,7 +23,7 @@ final class InputController {
     func tapJump() { hopUntil = CACurrentMediaTime() + 0.05 }
     var mode: SteeringMode { SteeringMode(rawValue: UserDefaults.standard.string(forKey: "steering") ?? "") ?? .touch }
     private var sensitivity: Float { let v = UserDefaults.standard.float(forKey: "sensitivity"); return v > 0 ? v : 1 }
-    private var keySteer: Float = 0, lastPoll = CACurrentMediaTime(), pauseWasDown = false
+    private var keySteer: Float = 0, lastPoll = CACurrentMediaTime(), pauseWasDown = false, viewWasDown = false
     #if os(iOS)
     private let motion = CMMotionManager()
     private var neutral: Float = 0
@@ -65,6 +65,13 @@ final class InputController {
             || GCController.current?.extendedGamepad?.buttonMenu.isPressed ?? false
         defer { pauseWasDown = down }
         return down && !pauseWasDown
+    }
+
+    /// C on a keyboard, Y on a controller.
+    func consumeView() -> Bool {
+        let down = GCKeyboard.coalesced?.keyboardInput?.button(forKeyCode: .keyC)?.isPressed ?? false || GCController.current?.extendedGamepad?.buttonY.isPressed ?? false
+        defer { viewWasDown = down }
+        return down && !viewWasDown
     }
 
     func poll(airborne: Bool) -> RacerInput {

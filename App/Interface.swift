@@ -185,13 +185,19 @@ struct RaceOverlay: View {
         }
     }
 
+    private func round(_ icon: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) { Image(systemName: icon).font(.title3).frame(width: 46, height: 46).contentShape(.circle) }
+            .buttonStyle(.plain).glassEffect(.regular.tint(.ink.opacity(0.55)).interactive(), in: .circle)
+    }
+
     private func layout(right: CGFloat) -> some View {
         ZStack {
             VStack {
                 HStack(alignment: .top) {
-                    Button { game.pause() } label: { Image(systemName: "pause.fill").font(.title3).frame(width: 46, height: 46).contentShape(.circle) }
-                        .buttonStyle(.plain).glassEffect(.regular.tint(.ink.opacity(0.55)).interactive(), in: .circle).accessibilityLabel("Pause").accessibilityIdentifier("pause")
-                        .padding(.trailing, 6)
+                    VStack(spacing: 12) {
+                        round("pause.fill") { game.pause() }.accessibilityLabel("Pause").accessibilityIdentifier("pause")
+                        round("video.fill") { game.nextView() }.accessibilityLabel("Change view").accessibilityValue(game.view.name).accessibilityIdentifier("view")
+                    }.padding(.trailing, 6)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(game.hud.time.raceTime).font(.system(size: 30, weight: .heavy)).monospacedDigit().fixedSize().accessibilityIdentifier("time")
                         Label("\(game.hud.fish)", systemImage: "fish.fill").font(.title3.weight(.bold)).foregroundStyle(Color(red: 1, green: 0.80, blue: 0.42)).monospacedDigit().fixedSize()
@@ -224,7 +230,11 @@ struct RaceOverlay: View {
                 Text(game.hud.count > 0 ? "\(game.hud.count)" : "Go!").font(.system(size: 120, weight: .black)).contentTransition(.numericText()).fixedSize().allowsHitTesting(false)
             } else if let m = game.message {
                 // A new identity per message: otherwise new words are squeezed into the old one's animating frame.
-                Headline(m, size: 72).accessibilityIdentifier("message").id(m).transition(.scale.combined(with: .opacity)).allowsHitTesting(false)
+                // Near the top, clear of the racer, and between the clock and the map.
+                VStack {
+                    Headline(m, size: 72).accessibilityIdentifier("message").id(m).transition(.scale.combined(with: .opacity))
+                    Spacer()
+                }.padding(.top, 42).padding(.horizontal, 150).allowsHitTesting(false)
             }
         }
         .foregroundStyle(.white).shadow(color: .ink.opacity(0.5), radius: 6, y: 1)
@@ -397,11 +407,11 @@ struct SettingsView: View {
                 } footer: {
                     Text(steering == .tilt ? "Turn the device like a steering wheel. The angle you hold when a race starts counts as straight." : "Drag on the left half of the screen to steer.")
                 }
-                Section("Controls") { Text("Tap to hop. Hold, then let go, for a bigger jump."); Text("Flick up to jump. In the air, flick up or down to flip, left or right to spin, or tap for your racer's own move."); Text("Paddle works up to about 40 km/h.") }
+                Section("Controls") { Text("Tap to hop. Hold, then let go, for a bigger jump."); Text("Flick up to jump. In the air, flick up or down to flip, left or right to spin, or tap for your racer's own move."); Text("Paddle works up to about 40 km/h."); Text("The camera button switches between behind, high and far, and first person.") }
                 #endif
                 Section("Keyboard") {
                     LabeledContent("Steer", value: "← →  or  A D"); LabeledContent("Jump (hold for more)", value: "Space")
-                    LabeledContent("Brake / Paddle", value: "↓ ↑  or  S W"); LabeledContent("Tricks in the air", value: "↑ ↓  Q E  Space"); LabeledContent("Pause", value: "Esc")
+                    LabeledContent("Brake / Paddle", value: "↓ ↑  or  S W"); LabeledContent("Tricks in the air", value: "↑ ↓  Q E  Space"); LabeledContent("Change view", value: "C"); LabeledContent("Pause", value: "Esc")
                 }
             }
             .formStyle(.grouped).navigationTitle("Settings")
