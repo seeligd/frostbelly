@@ -275,7 +275,7 @@ final class Game {
             }
             let a = orbit.turn, e = orbit.lift + (orbit.moved ? 0 : 0.05 * sin(clock * 0.23)), r = 5.2 * orbit.zoom * (1 + 3.2 * smoothstep(0.30, 1.15, e))      // from higher up, from farther back
             target = s.position + V3(sin(a) * cos(e) * r, 0.75 + sin(e) * r, cos(a) * cos(e) * r)
-            look = s.position + V3(-cos(a), 0, sin(a)) * ((0.29 + 0.13 * smoothstep(0.25, 0.8, e)) * r) - V3(sin(a), 0, cos(a)) * (0.13 * r * smoothstep(0.25, 0.8, e)) + V3(0, 0.75, 0); stiffness = orbit.held ? 22 : 9    // racer sits right of the title
+            look = s.position + V3(0, 0.42, 0) + V3(sin(a) * sin(e), -cos(e), cos(a) * sin(e)) * (0.09 * r); stiffness = orbit.held ? 22 : 9      // aims below the racer, who sits between the name and the buttons
         } else if racer.state.finished {
             let a = finishClock * 0.35 + 0.5
             target = s.position + V3(sin(a) * 4.6, 1.5, cos(a) * 4.6); look = s.position + V3(0, 0.55, 0); stiffness = 2.5

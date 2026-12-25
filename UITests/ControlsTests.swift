@@ -7,7 +7,8 @@ final class ControlsTests: XCTestCase {
 
     func testFirstRaceShowsTutorialThenTouchControlsWork() {
         let app = XCUIApplication(); app.launchArguments = ["-seenTutorial", "NO"]; app.launch()
-        XCTAssertTrue(app.buttons["race"].waitForExistence(timeout: 20)); shot("title"); app.buttons["Capybara"].tap(); app.buttons["race"].tap()
+        XCTAssertTrue(app.buttons["race"].waitForExistence(timeout: 20)); shot("title")
+        XCTAssertEqual(app.buttons["race"].frame.midX, app.windows.firstMatch.frame.midX, accuracy: 1); app.buttons["Capybara"].tap(); app.buttons["race"].tap()
         XCTAssertTrue(app.buttons["letsgo"].waitForExistence(timeout: 5)); shot("tutorial")
         app.buttons["letsgo"].tap()
         let time = app.staticTexts["time"]; XCTAssertTrue(time.waitForExistence(timeout: 5))
@@ -19,9 +20,28 @@ final class ControlsTests: XCTestCase {
         app.coordinate(withNormalizedOffset: mid).press(forDuration: 0.01, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.7, dy: 0.25)), withVelocity: .fast, thenHoldForDuration: 0); shot("flicked")
         let map = app.descendants(matching: .any)["map"].firstMatch; XCTAssertTrue(map.exists)
         XCTAssertGreaterThan(Int((map.value as? String ?? "").prefix { $0.isNumber }) ?? 0, 0, "the map should show progress")
+        let screen = app.windows.firstMatch.frame, pause = app.buttons["pause"].frame, paddle = app.buttons["Paddle"].frame
+        XCTAssertEqual(map.frame.maxX, paddle.maxX, accuracy: 1); XCTAssertEqual(map.frame.minY, pause.minY, accuracy: 1)
+        XCTAssertEqual(pause.minX, 22, accuracy: 1); XCTAssertEqual(pause.minY, 22, accuracy: 1); XCTAssertEqual(screen.maxY - paddle.maxY, 22, accuracy: 1)
         app.buttons["pause"].tap(); XCTAssertTrue(app.buttons["Resume"].waitForExistence(timeout: 3)); shot("paused")
         app.buttons["howto"].tap(); XCTAssertTrue(app.buttons["letsgo"].waitForExistence(timeout: 3)); app.buttons["letsgo"].tap()
         XCTAssertTrue(app.buttons["Resume"].waitForExistence(timeout: 3))
+    }
+
+    /// Whichever way up the phone is, the right side lines up and stays clear of the camera.
+    func testMarginsBothWaysUp() {
+        let app = XCUIApplication(); app.launchArguments = ["--demo", "-course", "lantern-lakes"]
+        XCUIDevice.shared.orientation = .landscapeLeft; app.launch()
+        let map = app.descendants(matching: .any)["map"].firstMatch, paddle = app.buttons["Paddle"]; XCTAssertTrue(map.waitForExistence(timeout: 20))
+        var gaps: [CGFloat] = []
+        for (name, way) in [("left", UIDeviceOrientation.landscapeLeft), ("right", .landscapeRight)] {
+            XCUIDevice.shared.orientation = way; sleep(4); shot("margins-\(name)")
+            XCTAssertEqual(map.frame.maxX, paddle.frame.maxX, accuracy: 1)
+            gaps.append(app.windows.firstMatch.frame.maxX - map.frame.maxX)
+        }
+        XCUIDevice.shared.orientation = .landscapeLeft
+        XCTAssertEqual(gaps[0], 22, accuracy: 1)
+        if UIDevice.current.userInterfaceIdiom == .phone { XCTAssertGreaterThan(gaps[1], 50) } else { XCTAssertEqual(gaps[1], 22, accuracy: 1) }
     }
 
     func testDraggingTheTitleLooksAround() {
@@ -56,7 +76,8 @@ final class ControlsTests: XCTestCase {
     func testARaceEndsWithResults() {
         let app = XCUIApplication(); app.launchArguments = ["--demo", "-course", "powder-meadow", "-character", "1",
             "-best.powder-meadow.v2", "40", "-runs.powder-meadow.v2", "(\"40 0\", \"41.5 2\", \"43.25 1\", \"44 0\", \"45 2\", \"46 0\")"]; app.launch()
-        XCTAssertTrue(app.staticTexts["result"].waitForExistence(timeout: 120)); shot("result")
+        XCTAssertTrue(app.staticTexts["result"].waitForExistence(timeout: 120)); sleep(1); shot("result")
+        XCTAssertEqual(app.buttons["again"].frame.midX, app.windows.firstMatch.frame.midX, accuracy: 1)
         XCTAssertTrue(app.staticTexts["gap"].label.hasSuffix("s behind your best"), app.staticTexts["gap"].label)
         XCTAssertTrue(app.staticTexts["0:40.00"].exists); XCTAssertTrue(app.staticTexts["+1.50"].exists)
         XCTAssertTrue(app.staticTexts["7"].exists, "a run outside the top five still shows its rank")

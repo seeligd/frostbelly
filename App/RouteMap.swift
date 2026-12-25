@@ -69,8 +69,8 @@ struct RouteMapView: View {
     let map: RouteMap, hud: Game.HUD
     var body: some View {
         Canvas { g, _ in map.draw(&g, trail: hud.trail, racer: hud.place, ghost: hud.ghost) }
-            .frame(width: RouteMap.size.width, height: RouteMap.size.height).clipShape(.rect(cornerRadius: 16))
-            .background(Color(red: 0.03, green: 0.12, blue: 0.20).opacity(0.40), in: .rect(cornerRadius: 16))
+            .frame(width: RouteMap.size.width, height: RouteMap.size.height).clipShape(.rect(cornerRadius: 22))
+            .background(Color(red: 0.03, green: 0.12, blue: 0.20).opacity(0.40), in: .rect(cornerRadius: 22))
             .accessibilityElement().accessibilityLabel("Route map").accessibilityValue("\(Int(hud.progress * 100)) percent").accessibilityIdentifier("map")
             .allowsHitTesting(false)
     }

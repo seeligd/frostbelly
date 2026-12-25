@@ -57,11 +57,12 @@ struct GameScreen: View {
 }
 
 struct PrimaryButton: View {
-    let title: String, icon: String, action: () -> Void
+    let title: String, icon: String, large: Bool, action: () -> Void
+    init(title: String, icon: String, large: Bool = false, action: @escaping () -> Void) { self.title = title; self.icon = icon; self.large = large; self.action = action }
     var body: some View {
         Button(action: action) {
-            Label(title, systemImage: icon).font(.title3.weight(.bold)).fixedSize().padding(.horizontal, 26).padding(.vertical, 14)
-                .foregroundStyle(.white).background(Color.coral.gradient, in: .capsule)
+            Label(title, systemImage: icon).font(large ? .title.weight(.heavy) : .title3.weight(.bold)).fixedSize().padding(.horizontal, large ? 52 : 26).padding(.vertical, large ? 17 : 14)
+                .foregroundStyle(.white).background(Color.coral.gradient, in: .capsule).contentShape(.capsule)
         }.buttonStyle(.plain).shadow(color: .coral.opacity(0.4), radius: 14, y: 5)
     }
 }
@@ -99,70 +100,105 @@ struct TitleOverlay: View {
     private func done() { game.endLook(); last = nil; pinch = 1; looking = false; hasLooked = true; lookedNow = true }
 
     var body: some View {
-        ZStack(alignment: .topTrailing) {
+        ZStack(alignment: .top) {
             lookAround
             menus.opacity(looking ? 0.12 : 1).animation(.easeInOut(duration: 0.25), value: looking)
             if !hasLooked, !lookedNow, !looking {
                 Label("Drag to look around, pinch to zoom", systemImage: "hand.draw.fill").font(.subheadline.weight(.semibold)).fixedSize()
                     .foregroundStyle(.white).padding(.horizontal, 14).padding(.vertical, 9).background(Color.ink.opacity(0.5), in: .capsule)
-                    .padding(18).allowsHitTesting(false).accessibilityIdentifier("lookhint")
+                    .padding(.top, 92).allowsHitTesting(false).accessibilityIdentifier("lookhint")
             }
         }
     }
 
+    /// Name at the top, the racer in the clear middle, and everything to tap centred below with Race the biggest.
     private var menus: some View {
-        VStack(alignment: .leading, spacing: 11) {
+        VStack(spacing: 10) {
+            Headline("Snowbelly Racer", size: 54).allowsHitTesting(false).foregroundStyle(.white).shadow(color: .ink.opacity(0.55), radius: 16, y: 4)
             Spacer()
-            Headline("Snowbelly Racer", size: 60).allowsHitTesting(false).foregroundStyle(.white).shadow(color: .ink.opacity(0.55), radius: 16, y: 4)
-            HStack(spacing: 12) {
-                Menu {
-                    ForEach(Courses.all, id: \.id) { c in Button("\(c.name) (\(c.level))") { if c.id != game.course.spec.id { pickCourse(c.id) } } }
-                } label: {
-                    HStack(spacing: 8) {
-                        Image(systemName: "mountain.2.fill"); Text(game.course.spec.name); Text(game.course.spec.level).opacity(0.75)
-                        if loading { ProgressView().tint(.white).controlSize(.small) } else { Image(systemName: "chevron.up.chevron.down").font(.footnote.weight(.bold)) }
-                    }.font(.headline).fixedSize().padding(.horizontal, 16).padding(.vertical, 11).foregroundStyle(.white).contentShape(.capsule)
-                }.menuOrder(.fixed).buttonStyle(.plain).glassEffect(.regular.tint(.ink.opacity(0.55)).interactive(), in: .capsule).accessibilityIdentifier("course")
-                if let b = game.best { Label(b.raceTime, systemImage: "trophy.fill").font(.headline).monospacedDigit().fixedSize().foregroundStyle(.white).shadow(color: .ink.opacity(0.6), radius: 6) }
+            ViewThatFits(in: .horizontal) { HStack(spacing: 12) { coursePicker; racerPicker }; VStack(spacing: 10) { coursePicker; racerPicker } }
+            HStack(spacing: 14) {
+                if let b = game.best { Label(b.raceTime, systemImage: "trophy.fill").monospacedDigit().fixedSize() }
+                Text(game.character.style).multilineTextAlignment(.center).wraps().id(game.character)
+            }.font(.subheadline.weight(.semibold)).allowsHitTesting(false).foregroundStyle(.white).shadow(color: .ink.opacity(0.8), radius: 5)
+            HStack(spacing: 16) {
+                SecondaryButton(title: "How to play", icon: "questionmark.circle.fill") { help = true }.accessibilityIdentifier("howto").frame(maxWidth: .infinity, alignment: .trailing)
+                PrimaryButton(title: "Race", icon: "flag.checkered", large: true) { game.start() }.keyboardShortcut(.defaultAction).accessibilityIdentifier("race")
+                SecondaryButton(title: "Settings", icon: "gearshape.fill") { settings = true }.frame(maxWidth: .infinity, alignment: .leading)
             }
-            HStack(spacing: 6) {
-                ForEach(Character.allCases) { c in
-                    Button { game.choose(c) } label: {
-                        Text(c.name).font(.headline).fixedSize().padding(.horizontal, 16).padding(.vertical, 9)
-                            .foregroundStyle(game.character == c ? Color.ink : .white)
-                            .background(game.character == c ? Color.white : .clear, in: .capsule).contentShape(.capsule)
-                    }.buttonStyle(.plain).accessibilityAddTraits(game.character == c ? .isSelected : [])
-                }
-            }.padding(4).glassEffect(.regular.tint(.ink.opacity(0.55)), in: .capsule)
-            Text(game.character.style).font(.subheadline.weight(.semibold)).wraps().allowsHitTesting(false).foregroundStyle(.white).shadow(color: .ink.opacity(0.8), radius: 5).id(game.character)
-            HStack(spacing: 12) {
-                PrimaryButton(title: "Race", icon: "flag.checkered") { game.start() }.keyboardShortcut(.defaultAction).accessibilityIdentifier("race")
-                SecondaryButton(title: "How to play", icon: "questionmark.circle.fill") { help = true }.accessibilityIdentifier("howto")
-                SecondaryButton(title: "Settings", icon: "gearshape.fill") { settings = true }
-            }.padding(.top, 2)
         }
-        .padding(.horizontal, 28).padding(.vertical, 20).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
-        .background(LinearGradient(colors: [.ink.opacity(0.55), .clear], startPoint: .bottomLeading, endPoint: .center).ignoresSafeArea().allowsHitTesting(false))
+        .padding(.top, 18).padding(.bottom, 8).frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(LinearGradient(stops: [.init(color: .ink.opacity(0.30), location: 0), .init(color: .clear, location: 0.30), .init(color: .clear, location: 0.48), .init(color: .ink.opacity(0.60), location: 1)],
+                                   startPoint: .top, endPoint: .bottom).ignoresSafeArea().allowsHitTesting(false))
+    }
+    private var coursePicker: some View {
+        Menu {
+            ForEach(Courses.all, id: \.id) { c in Button("\(c.name) (\(c.level))") { if c.id != game.course.spec.id { pickCourse(c.id) } } }
+        } label: {
+            HStack(spacing: 8) {
+                Image(systemName: "mountain.2.fill"); Text(game.course.spec.name); Text(game.course.spec.level).opacity(0.75)
+                if loading { ProgressView().tint(.white).controlSize(.small) } else { Image(systemName: "chevron.up.chevron.down").font(.footnote.weight(.bold)) }
+            }.font(.headline).fixedSize().padding(.horizontal, 16).padding(.vertical, 12).foregroundStyle(.white).contentShape(.capsule)
+        }.menuOrder(.fixed).buttonStyle(.plain).glassEffect(.regular.tint(.ink.opacity(0.55)).interactive(), in: .capsule).accessibilityIdentifier("course")
+    }
+    private var racerPicker: some View {
+        HStack(spacing: 6) {
+            ForEach(Character.allCases) { c in
+                Button { game.choose(c) } label: {
+                    Text(c.name).font(.headline).fixedSize().padding(.horizontal, 16).padding(.vertical, 9)
+                        .foregroundStyle(game.character == c ? Color.ink : .white)
+                        .background(game.character == c ? Color.white : .clear, in: .capsule).contentShape(.capsule)
+                }.buttonStyle(.plain).accessibilityAddTraits(game.character == c ? .isSelected : [])
+            }
+        }.padding(4).glassEffect(.regular.tint(.ink.opacity(0.55)), in: .capsule)
     }
 }
 
 struct RaceOverlay: View {
     let game: Game
+    /// The same gap on every side of the screen.
+    private static let margin: CGFloat = 22
+
+    /// Measured from the edge of the screen on iPhone, where the corners are clear of the camera, and from the usable area elsewhere.
+    private func edges(_ safe: EdgeInsets) -> EdgeInsets {
+        let m = Self.margin
+        #if os(iOS)
+        if UIDevice.current.userInterfaceIdiom == .phone { return EdgeInsets(top: m - safe.top, leading: m - safe.leading, bottom: m - safe.bottom, trailing: m - safe.trailing) }
+        return EdgeInsets(top: max(m - safe.top, 0), leading: m, bottom: m - safe.bottom, trailing: m)
+        #else
+        return EdgeInsets(top: m, leading: m, bottom: m, trailing: m)
+        #endif
+    }
+    /// The map is tall enough to reach the camera when that is on the right, so the whole right side moves in together.
+    /// Checked as the race clock redraws this view, because turning the phone over changes neither its size nor its safe area.
+    private func camera(_ safe: EdgeInsets) -> CGFloat {
+        #if os(iOS)
+        let scene = UIApplication.shared.connectedScenes.first as? UIWindowScene
+        if UIDevice.current.userInterfaceIdiom == .phone, scene?.effectiveGeometry.interfaceOrientation == .landscapeLeft { return max(0, safe.trailing - Self.margin) }
+        #endif
+        return 0
+    }
+
     var body: some View {
+        GeometryReader { g in
+            layout(right: camera(g.safeAreaInsets)).frame(maxWidth: .infinity, maxHeight: .infinity).padding(edges(g.safeAreaInsets))
+        }
+    }
+
+    private func layout(right: CGFloat) -> some View {
         ZStack {
             VStack {
                 HStack(alignment: .top) {
+                    Button { game.pause() } label: { Image(systemName: "pause.fill").font(.title3).frame(width: 46, height: 46).contentShape(.circle) }
+                        .buttonStyle(.plain).glassEffect(.regular.tint(.ink.opacity(0.55)).interactive(), in: .circle).accessibilityLabel("Pause").accessibilityIdentifier("pause")
+                        .padding(.trailing, 6)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(game.hud.time.raceTime).font(.system(size: 30, weight: .heavy)).monospacedDigit().fixedSize().accessibilityIdentifier("time")
                         Label("\(game.hud.fish)", systemImage: "fish.fill").font(.title3.weight(.bold)).foregroundStyle(Color(red: 1, green: 0.80, blue: 0.42)).monospacedDigit().fixedSize()
                     }
                     EffectBar(hud: game.hud).padding(.leading, 10)
                     Spacer()
-                    VStack(alignment: .trailing, spacing: 10) {
-                        RouteMapView(map: game.map, hud: game.hud)
-                        Button { game.pause() } label: { Image(systemName: "pause.fill").font(.title3).frame(width: 46, height: 46).contentShape(.circle) }
-                            .buttonStyle(.plain).glassEffect(.regular.tint(.ink.opacity(0.55)).interactive(), in: .circle).accessibilityLabel("Pause").accessibilityIdentifier("pause")
-                    }.padding(.trailing, -12)       // closer to the edge than the rest
+                    RouteMapView(map: game.map, hud: game.hud).padding(.trailing, right)
                 }
                 Spacer()
             }
@@ -181,7 +217,7 @@ struct RaceOverlay: View {
                     HoldButton(icon: "exclamationmark.octagon.fill", label: "Brake") { game.input.touchBrake = $0 }
                     HoldButton(icon: "wind", label: "Paddle") { game.input.touchPaddle = $0 }
                         .opacity(game.hud.canPaddle ? 1 : 0.4).animation(.easeOut(duration: 0.2), value: game.hud.canPaddle)
-                }
+                }.padding(.trailing, right)
             }
             #endif
             if game.phase == .countdown {
@@ -192,7 +228,6 @@ struct RaceOverlay: View {
             }
         }
         .foregroundStyle(.white).shadow(color: .ink.opacity(0.5), radius: 6, y: 1)
-        .padding(.horizontal, 22).padding(.vertical, 16)
         .animation(.snappy, value: game.hud.count).animation(.snappy, value: game.message)
     }
 }
@@ -224,7 +259,7 @@ struct HoldButton: View {
             .glassEffect(down ? .regular.tint(.coral.opacity(0.8)) : .regular.tint(.ink.opacity(0.5)), in: .circle).scaleEffect(down ? 0.92 : 1)
             .gesture(DragGesture(minimumDistance: 0).onChanged { _ in if !down { down = true; changed(true) } }.onEnded { _ in down = false; changed(false) })
             .onDisappear { changed(false) }
-            .accessibilityLabel(label).accessibilityAddTraits(.isButton)
+            .accessibilityElement().accessibilityLabel(label).accessibilityAddTraits(.isButton)
     }
 }
 #endif
@@ -300,15 +335,13 @@ struct ResultOverlay: View {
     let game: Game, result: Game.Result
     private static let gold = Color(red: 1, green: 0.8, blue: 0.42)
     var body: some View {
-        HStack {
-            Spacer()
-            Panel {
-                ViewThatFits(in: .horizontal) { HStack(spacing: 28) { summary; board }; VStack(spacing: 16) { summary; board } }
-                HStack {
-                    PrimaryButton(title: "Again", icon: "arrow.counterclockwise") { game.start() }.keyboardShortcut(.defaultAction)
-                    SecondaryButton(title: "Menu", icon: "house.fill") { game.quit() }
-                }
-            }.fixedSize(horizontal: true, vertical: false)
+        Panel {
+            ViewThatFits(in: .horizontal) { HStack(spacing: 28) { summary; board }; VStack(spacing: 16) { summary; board } }
+            HStack(spacing: 14) {
+                SecondaryButton(title: "Menu", icon: "house.fill") {}.hidden()      // balances the row so Again is in the middle of the screen
+                PrimaryButton(title: "Again", icon: "arrow.counterclockwise", large: true) { game.start() }.keyboardShortcut(.defaultAction).accessibilityIdentifier("again")
+                SecondaryButton(title: "Menu", icon: "house.fill") { game.quit() }
+            }
         }
     }
     private var summary: some View {
