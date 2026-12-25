@@ -2,7 +2,8 @@ import SnowCore
 import SwiftUI
 
 extension Float {
-    var raceTime: String { String(format: "%d:%05.2f", Int(self) / 60, truncatingRemainder(dividingBy: 60)) }
+    /// Rounded first, so 59.999 reads 1:00.00 rather than 0:60.00.
+    var raceTime: String { let h = Int((self * 100).rounded()); return String(format: "%d:%02d.%02d", h / 6000, h / 100 % 60, h % 100) }
 }
 
 private extension Color {
@@ -157,9 +158,11 @@ struct RaceOverlay: View {
                     }
                     EffectBar(hud: game.hud).padding(.leading, 10)
                     Spacer()
-                    RouteMapView(map: game.map, hud: game.hud).padding(.trailing, 8)
-                    Button { game.pause() } label: { Image(systemName: "pause.fill").font(.title3).frame(width: 46, height: 46).contentShape(.circle) }
-                        .buttonStyle(.plain).glassEffect(.regular.tint(.ink.opacity(0.55)).interactive(), in: .circle).accessibilityLabel("Pause").accessibilityIdentifier("pause")
+                    VStack(alignment: .trailing, spacing: 10) {
+                        RouteMapView(map: game.map, hud: game.hud)
+                        Button { game.pause() } label: { Image(systemName: "pause.fill").font(.title3).frame(width: 46, height: 46).contentShape(.circle) }
+                            .buttonStyle(.plain).glassEffect(.regular.tint(.ink.opacity(0.55)).interactive(), in: .circle).accessibilityLabel("Pause").accessibilityIdentifier("pause")
+                    }.padding(.trailing, -12)       // closer to the edge than the rest
                 }
                 Spacer()
             }
@@ -295,24 +298,55 @@ struct PauseOverlay: View {
 
 struct ResultOverlay: View {
     let game: Game, result: Game.Result
+    private static let gold = Color(red: 1, green: 0.8, blue: 0.42)
     var body: some View {
         HStack {
             Spacer()
             Panel {
-                Text(result.isBest ? "New best!" : "Finished").font(.title2.weight(.bold)).fixedSize().foregroundStyle(result.isBest ? Color(red: 1, green: 0.8, blue: 0.42) : .white)
-                Text(result.time.raceTime).font(.system(size: 50, weight: .black)).monospacedDigit().fixedSize().accessibilityIdentifier("result")
-                ViewThatFits(in: .horizontal) { HStack(spacing: 18) { facts }; VStack(spacing: 6) { facts } }.font(.headline).monospacedDigit()
+                ViewThatFits(in: .horizontal) { HStack(spacing: 28) { summary; board }; VStack(spacing: 16) { summary; board } }
                 HStack {
                     PrimaryButton(title: "Again", icon: "arrow.counterclockwise") { game.start() }.keyboardShortcut(.defaultAction)
                     SecondaryButton(title: "Menu", icon: "house.fill") { game.quit() }
                 }
-            }.frame(maxWidth: 440)
+            }.fixedSize(horizontal: true, vertical: false)
         }
     }
-    @ViewBuilder private var facts: some View {
-        Label("\(result.fish) of \(game.totalFish)", systemImage: "fish.fill").fixedSize()
-        if result.tricks > 0 { Label(result.tricks == 1 ? "1 trick" : "\(result.tricks) tricks", systemImage: "sparkles").fixedSize() }
-        if !result.isBest, let b = result.best { Label(b.raceTime, systemImage: "trophy.fill").fixedSize() }
+    private var summary: some View {
+        VStack(spacing: 8) {
+            Text(result.isBest ? "New best!" : "Finished").font(.title2.weight(.bold)).fixedSize().foregroundStyle(result.isBest ? Self.gold : .white)
+            Text(result.time.raceTime).font(.system(size: 50, weight: .black)).monospacedDigit().fixedSize().accessibilityIdentifier("result")
+            Text(gap).font(.headline).monospacedDigit().fixedSize().foregroundStyle(Self.gold).accessibilityIdentifier("gap")
+            HStack(spacing: 18) {
+                Label("\(result.fish) of \(game.totalFish)", systemImage: "fish.fill").fixedSize()
+                if result.tricks > 0 { Label(result.tricks == 1 ? "1 trick" : "\(result.tricks) tricks", systemImage: "sparkles").fixedSize() }
+            }.font(.headline).monospacedDigit()
+        }
+    }
+    private var gap: String {
+        guard let best = result.best else { return "Your first time on this course" }
+        let apart = seconds(abs(hundredths(result.time) - hundredths(best)))
+        return result.isBest ? "\(apart) s faster than your old best" : "\(apart) s behind your best"
+    }
+    private func hundredths(_ t: Float) -> Int { BestRun(time: t).hundredths }
+    private func seconds(_ h: Int) -> String { String(format: "%d.%02d", h / 100, h % 100) }
+
+    /// The fastest runs here, each with its distance from the fastest.
+    private var board: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text("Your fastest runs").font(.subheadline.weight(.bold)).fixedSize().opacity(0.8).padding(.leading, 10)
+            Grid(alignment: .leading, horizontalSpacing: 14, verticalSpacing: 9) {
+                ForEach(result.board.rows) { row in
+                    GridRow {
+                        Text("\(row.rank)").fixedSize().opacity(0.7).gridColumnAlignment(.trailing)
+                        Text(row.run.racer.flatMap(Character.init(rawValue:))?.name ?? "Earlier run").fixedSize()
+                        Text(row.run.time.raceTime).fixedSize().gridColumnAlignment(.trailing)
+                        Text(row.rank == 1 ? "Fastest" : "+" + seconds(row.run.hundredths - (result.board.rows.first?.run.hundredths ?? 0))).fixedSize().opacity(0.8).gridColumnAlignment(.trailing)
+                    }
+                    .fontWeight(row.isThis ? .black : .semibold).foregroundStyle(row.isThis ? Self.gold : .white)
+                }
+            }
+            .font(.subheadline).monospacedDigit().padding(.horizontal, 14).padding(.vertical, 10).background(Color.ink.opacity(0.4), in: .rect(cornerRadius: 16))
+        }.accessibilityElement(children: .contain).accessibilityIdentifier("board")
     }
 }
 

@@ -16,7 +16,7 @@ A downhill belly-sliding racer for iPhone, iPad and Mac (OS 27, Apple silicon). 
 - `scripts/shots.sh <folder> 5,14,43 [--slalom|--title|--icon] [--course <id>] [--route easy|fish|fast] [--portrait <degrees>] [--character 0-2] [--power N] [--ghost 0-2] [--signature] [--tunnel] [--magnet] [--look <distance>] [--size 1600x740]`: autopilot screenshots and GPU timings
 - Launch a debug build with `--demo` to watch the autopilot race
 - Character handling is data too: `Core/Sources/SnowCore/Handling.swift`. The tests check that racers stay close in time
-- Pits, bridges, the bobsled tunnel, arches and ice spires are part of a `CourseSpec`. Raise its `version` when a layout changes: best times and ghosts are kept per version
+- Pits, bridges, the bobsled tunnel, arches and ice spires are part of a `CourseSpec`. Raise its `version` when a layout changes: best times, fastest runs and ghosts are kept per version
 - New courses are data: add a `CourseSpec` in `Core/Sources/SnowCore/Courses.swift` or `MoreCourses.swift`; branches, ridges, drops, islands and landscape are described in `Features.swift`
 - Racers are sculpted in `App/Render/Animals.swift`; trees, rocks and cabins in `Scenery.swift`
 

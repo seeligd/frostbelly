@@ -11,7 +11,7 @@ final class Game {
         var place = SIMD2<Float>.zero, ghost: SIMD2<Float>?, trail: [SIMD2<Float>] = [] }
     /// How the title screen looks at the demo run. Dragging turns and lifts the view, pinching zooms.
     struct Orbit { var turn: Float = 2.5, lift: Float = 0.20, zoom: Float = 1, held = false, moved = false, rest: Float = 0, spin: Float = 0 }
-    struct Result: Equatable { var time: Float, fish: Int, tricks: Int, best: Float?, isBest: Bool }
+    struct Result: Equatable { var time: Float, fish: Int, tricks: Int, best: Float?, isBest: Bool, board: Leaderboard }        // best is the time to beat, before this run
 
     private(set) var character = Character.selected
     func choose(_ c: Character) { character = c; Character.selected = c }
@@ -164,10 +164,14 @@ final class Game {
 
     private func finish() {
         let time = racer.state.elapsed, old = best, isBest = old.map { time < $0 } ?? true
+        var runs = Leaderboard.load(course.spec.recordKey)
+        if runs.isEmpty, let old { runs = [BestRun(time: old, racer: ghost.flatMap { abs($0.time - old) < 0.01 ? $0.character : nil })] }      // set before runs were listed
+        let run = BestRun(time: time, racer: character.rawValue), board = Leaderboard(runs, adding: run)
+        if !forceAutopilot { Leaderboard.save(runs + [run], course: course.spec.recordKey) }
         if isBest, !forceAutopilot { UserDefaults.standard.set(time, forKey: bestKey) }
         // Best times from before ghosts existed have no recording, so compare with the ghost itself.
         if !forceAutopilot, ghost.map({ time < $0.time }) ?? true { recording.time = time; ghost = recording; GhostStore.save(recording, course: course.spec.recordKey) }
-        result = Result(time: time, fish: racer.state.fishCount, tricks: racer.state.tricks, best: isBest ? time : old, isBest: isBest)
+        result = Result(time: time, fish: racer.state.fishCount, tricks: racer.state.tricks, best: old, isBest: isBest, board: board)
         phase = .finished
     }
 

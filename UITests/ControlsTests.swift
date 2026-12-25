@@ -54,8 +54,12 @@ final class ControlsTests: XCTestCase {
     }
 
     func testARaceEndsWithResults() {
-        let app = XCUIApplication(); app.launchArguments = ["--demo", "-course", "powder-meadow", "-character", "1"]; app.launch()
+        let app = XCUIApplication(); app.launchArguments = ["--demo", "-course", "powder-meadow", "-character", "1",
+            "-best.powder-meadow.v2", "40", "-runs.powder-meadow.v2", "(\"40 0\", \"41.5 2\", \"43.25 1\", \"44 0\", \"45 2\", \"46 0\")"]; app.launch()
         XCTAssertTrue(app.staticTexts["result"].waitForExistence(timeout: 120)); shot("result")
+        XCTAssertTrue(app.staticTexts["gap"].label.hasSuffix("s behind your best"), app.staticTexts["gap"].label)
+        XCTAssertTrue(app.staticTexts["0:40.00"].exists); XCTAssertTrue(app.staticTexts["+1.50"].exists)
+        XCTAssertTrue(app.staticTexts["7"].exists, "a run outside the top five still shows its rank")
     }
 
     func testChoosingACourseLoadsIt() {
