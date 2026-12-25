@@ -2,8 +2,8 @@ import java.util.Properties
 
 plugins { id("com.android.application") }
 
-// The upload key lives outside the repository: android/signing.properties names the store and its passwords, and is never committed.
-val signing = rootProject.file("signing.properties").takeIf { it.exists() }?.let { f -> Properties().apply { f.inputStream().use { load(it) } } }
+// The upload key lives outside the repository, in ~/.android. The properties file names the key store and its passwords.
+val signing = file("${System.getProperty("user.home")}/.android/snowbelly-signing.properties").takeIf { it.exists() }?.let { f -> Properties().apply { f.inputStream().use { load(it) } } }
 
 android {
     namespace = "net.dseelig.snowbelly"
@@ -13,7 +13,7 @@ android {
         applicationId = "net.dseelig.snowbelly"
         minSdk = 30
         targetSdk = 36
-        versionCode = 1
+        versionCode = (findProperty("versionCode") as String?)?.toInt() ?: 1
         versionName = "0.6.0"
         ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
         externalNativeBuild { cmake { arguments += "-DANDROID_STL=c++_static" } }

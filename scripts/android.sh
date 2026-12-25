@@ -3,7 +3,7 @@
 #   export   writes courses, models and reference races from the Swift app (do this after changing any of them)
 #   test     checks the C++ simulation against those races, on this Mac
 #   build    makes an optimised app signed with the debug key; install also puts it on the connected phone
-#   bundle   makes the signed bundle for Google Play (needs android/signing.properties)
+#   bundle   makes the signed bundle for Google Play (needs ~/.android/snowbelly-signing.properties)
 set -euo pipefail
 cd "$(dirname "$0")/.."
 export JAVA_HOME="${JAVA_HOME:-/opt/homebrew/opt/openjdk@21/libexec/openjdk.jdk/Contents/Home}" ANDROID_HOME="${ANDROID_HOME:-$HOME/Library/Android/sdk}"
@@ -15,7 +15,10 @@ case "${1:-}" in
     [ -f $assets/courses.bin ] || "$0" export
     (cd android && ./gradlew assembleTrial -q); ls -lh android/app/build/outputs/apk/trial/app-trial.apk
     if [ "$1" = install ]; then "$adb" ${SERIAL:+-s "$SERIAL"} install -r android/app/build/outputs/apk/trial/app-trial.apk; fi ;;
-  bundle) [ -f android/signing.properties ] || { echo "android/signing.properties is missing"; exit 1; }; "$0" export; "$0" test; (cd android && ./gradlew bundleRelease -q); ls -lh android/app/build/outputs/bundle/release/*.aab ;;
+  bundle) [ -f ~/.android/snowbelly-signing.properties ] || { echo "~/.android/snowbelly-signing.properties is missing"; exit 1; }; "$0" export; "$0" test
+    # The build number is the date and time, so that each is higher than the last.
+    (cd android && ./gradlew bundleRelease -q -PversionCode="${BUILD_NUMBER:-$(date +%y%j%H%M)}"); aab=android/app/build/outputs/bundle/release/app-release.aab
+    "$JAVA_HOME/bin/jarsigner" -verify $aab | grep -q "jar verified" || { echo "The bundle is not signed"; exit 1; }; ls -lh $aab ;;
   shot) "$adb" ${SERIAL:+-s "$SERIAL"} exec-out screencap -p > "$2"; sips -Z 1400 "$2" >/dev/null ;;
   *) sed -n '2,7p' "$0"; exit 1 ;;
 esac

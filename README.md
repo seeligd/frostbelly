@@ -42,7 +42,8 @@ and a test checks that the C++ simulation still behaves the same. After changing
     scripts/android.sh export     # write assets and reference races from the Swift app
     scripts/android.sh test       # compare the two simulations
     scripts/android.sh install    # build an optimised app and put it on the connected phone
-    scripts/android.sh bundle     # signed bundle for Google Play; needs android/signing.properties
+    scripts/android.sh bundle     # signed bundle for Google Play; needs ~/.android/snowbelly-signing.properties
+    scripts/play.py               # upload that bundle to Google Play's internal testing track
 
 Needs JDK 21, the Android SDK with platform 37, and the NDK and CMake versions named in `android/app/build.gradle.kts`. Trial builds can watch a race:
 `adb shell am start -n net.dseelig.snowbelly/.MainActivity --es course aurora-plunge --ei animal 2 --ef demo 20`. Debug builds report Vulkan
