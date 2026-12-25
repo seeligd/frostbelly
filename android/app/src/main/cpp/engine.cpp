@@ -70,11 +70,12 @@ public:
             pthread_setname_np(pthread_self(), "Loader"); auto t = Clock::now(); auto l = std::make_shared<Loaded>(); l->course = std::make_unique<Course>(spec); float built = since(t); l->world = std::make_unique<World>(*renderer, assets, *l->course); note("%s ready in %.2f s, the slope took %.2f", spec.name.c_str(), since(t), built); post([this, l] { swap(std::move(*l)); });
         }).detach();
     }
-    void window(ANativeWindow *w, float hz) { post([=, this] { if (!w) { renderer->detach(); return; } period = 1 / hz; renderer->budget = 1000 / hz; ANativeWindow_setFrameRate(w, hz, ANATIVEWINDOW_FRAME_RATE_COMPATIBILITY_DEFAULT); renderer->attach(w); ANativeWindow_release(w); }, w == nullptr); }
-    enum Act { front, away, choose, start, countdown, pause, resume, quit, rejoin, look, zoom, letGo, flick, hop, demo };
+    void window(ANativeWindow *w, float hz) { post([=, this] { if (!w) { renderer->detach(); return; } ANativeWindow_setFrameRate(w, hz, ANATIVEWINDOW_FRAME_RATE_COMPATIBILITY_DEFAULT); renderer->attach(w); ANativeWindow_release(w); }, w == nullptr); }
+    enum Act { front, away, choose, start, countdown, pause, resume, quit, rejoin, look, zoom, letGo, flick, hop, demo, rate };
     void act(int op, float a, float b, float c) {
         post([=, this] {
             switch (op) {
+                case rate: if (a > 1) { period = 1 / a; renderer->budget = 1000 / a; } return;
                 case front: active = true; audio.start(); return; case away: active = false; audio.stop(); if (game) { game->pause(); publish(); } return;
                 case choose: who = int(clamp(a, 0, 2)); if (game) game->character = who; return; case flick: controls.flick = Flick(int(a)); return; case hop: controls.hop = 0.05f; return; case demo: autopilot = true; skip = a; if (game) { game->autopilot = true; game->start(false); } return; default: break;
             }

@@ -26,6 +26,7 @@ import kotlin.math.max
 class MainActivity : Activity(), Host, SurfaceHolder.Callback, Choreographer.FrameCallback {
     override val hud = Hud(); override lateinit var settings: Settings; override lateinit var controls: Controls; override lateinit var courses: List<Course>
     private lateinit var root: FrameLayout; private lateinit var view: GameView; private var screen: Screen? = null; private var showing: Any? = null; private var sheet: Sheet? = null; private var edges = Edges(0, 0, 0, 0); private var hz = 60f; private var back: OnBackInvokedCallback? = null; private var front = false
+    private var rate = 0f; private var frames = 0
 
     /** Large text is respected up to the point where it would push the race off the screen. */
     override fun attachBaseContext(base: Context) { val c = Configuration(base.resources.configuration); if (c.fontScale > 1.2f) c.fontScale = 1.2f; super.attachBaseContext(base.createConfigurationContext(c)) }
@@ -68,9 +69,15 @@ class MainActivity : Activity(), Host, SurfaceHolder.Callback, Choreographer.Fra
         val now = Edges(side, side, left, right); if (now != edges) { edges = now; showing = null; update() }
     }
 
+    /** The screen may refuse the speed we asked for, when saving power or with Smooth Display off, so the game follows the speed it really has. */
+    private fun pace() {
+        val now = display?.refreshRate ?: return; if (now != rate) { rate = now; Native.act(Act.RATE, now) }
+        if (BuildConfig.BUILD_TYPE != "release" && frames % 60 == 1) android.util.Log.i("Snowbelly", "Pace %.0f Hz, %.1f fps, GPU %.2f ms, scale %.2f".format(rate, hud.fps, hud.gpu, hud.scale))
+    }
+
     // MARK: Screens
 
-    override fun doFrame(t: Long) { if (!front) return; Choreographer.getInstance().postFrameCallback(this); hud.refresh(); controls.buzz(hud.buzz); update() }
+    override fun doFrame(t: Long) { if (!front) return; Choreographer.getInstance().postFrameCallback(this); if (frames++ % 30 == 0) pace(); hud.refresh(); controls.buzz(hud.buzz); update() }
     private fun update() {
         val phase = hud.phase; val calm = phase == Phase.TITLE || phase == Phase.PAUSED; if (!calm) sheet = null
         val want: Any = if (sheet != null) sheet!! else when (phase) { null -> "loading"; Phase.COUNTDOWN, Phase.RACING -> "race"; else -> phase }
