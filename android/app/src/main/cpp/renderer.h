@@ -48,14 +48,14 @@ public:
 private:
     friend class World; static constexpr int frames = 2, bloomLevels = 6; static constexpr uint32_t shadowSize = 2048; static constexpr VkDeviceSize arenaSize = 4 << 20;
     struct Target { Image image; VkFramebuffer frame = 0, keep = 0; VkDescriptorSet set = 0; };
-    struct Frame { VkCommandPool pool; VkCommandBuffer commands; VkFence done; VkSemaphore acquired; bool timed = false; };
+    struct Frame { VkCommandPool pool; VkCommandBuffer commands, finish; VkFence done; VkSemaphore acquired; bool timed = false; };
     struct Drawn { Mesh mesh, pelt; uint32_t uniforms = 0, scarf = 0; int layers = 0; bool hasScarf = false; };
     enum Pipe { sky, mountain, terrain, object, character, fur, ghost, particle, snowfall, objectShadow, characterShadow, trail, trailClear, bloomFirst, bloomUp, present, pipeCount };
 
     Gpu &g; VkDevice d; VkSampler nearest, smooth, repeating, noisy, shadowed; VkDescriptorSetLayout sceneLayout, postLayout, bakeLayout; VkPipelineLayout sceneShape, postShape, bakeShape;
     VkRenderPass scenePass, shadowPass, trailPass, trailStart, postPass, postKeep, presentPass = 0; VkPipeline pipes[pipeCount]{}, bake = 0; VkFormat swapFormat = VK_FORMAT_UNDEFINED;
     Image noiseMap, trailMap, shadowMap, msaa, depth, hdr; VkImageView shadowViews[2]; VkFramebuffer shadowFrames[2], trailFrame, sceneFrame = 0, hdrFrame = 0; Target bloom[bloomLevels]; VkDescriptorPool postPool = 0; VkDescriptorSet hdrSet = 0;
-    Frame ring[frames]; int now = 0; Buffer arena; VkDeviceSize arenaAt = 0; VkQueryPool queries = 0; double lastEnd = 0;
+    Frame ring[frames]; int now = 0; Buffer arena; VkDeviceSize arenaAt = 0; VkQueryPool queries = 0; double lastEnd = 0; float pace = 1; int calm = 0, patience = 60;
     ANativeWindow *window = nullptr; VkSurfaceKHR surface = 0; VkSwapchainKHR swapchain = 0; VkExtent2D extent{}, full{}; VkSurfaceTransformFlagBitsKHR turn = VK_SURFACE_TRANSFORM_IDENTITY_BIT_KHR; std::vector<VkImageView> swapViews; std::vector<VkFramebuffer> swapFrames; std::vector<VkSemaphore> rendered;
     float clearedTo = INFINITY; bool wide = false, bound = false;
     std::vector<Instance> visible[lookCount][3], casting[2][lookCount], spires, bushes, fishes, powerLists[3], propLists[4]; std::vector<V4> chunks; Mesh grid; Buffer gridVertices, gridIndices;

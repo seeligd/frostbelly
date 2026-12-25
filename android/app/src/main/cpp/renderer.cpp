@@ -158,10 +158,10 @@ Renderer::Renderer(Gpu &gpu, AAssetManager *a) : models(gpu, a), g(gpu), d(gpu.d
 
     arena = g.buffer(arenaSize * frames, VK_BUFFER_USAGE_VERTEX_BUFFER_BIT | VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT);
     for (auto &f : ring) {
-        VkCommandPoolCreateInfo p{VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO}; p.queueFamilyIndex = g.family; check(vkCreateCommandPool(d, &p, nullptr, &f.pool), "vkCreateCommandPool"); VkCommandBufferAllocateInfo c{VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO}; c.commandPool = f.pool; c.commandBufferCount = 1; check(vkAllocateCommandBuffers(d, &c, &f.commands), "vkAllocateCommandBuffers");
+        VkCommandPoolCreateInfo p{VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO}; p.queueFamilyIndex = g.family; check(vkCreateCommandPool(d, &p, nullptr, &f.pool), "vkCreateCommandPool"); VkCommandBufferAllocateInfo c{VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO}; c.commandPool = f.pool; c.commandBufferCount = 1; check(vkAllocateCommandBuffers(d, &c, &f.commands), "vkAllocateCommandBuffers"); check(vkAllocateCommandBuffers(d, &c, &f.finish), "vkAllocateCommandBuffers");
         VkFenceCreateInfo fi{VK_STRUCTURE_TYPE_FENCE_CREATE_INFO}; fi.flags = VK_FENCE_CREATE_SIGNALED_BIT; check(vkCreateFence(d, &fi, nullptr, &f.done), "vkCreateFence"); VkSemaphoreCreateInfo si{VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO}; check(vkCreateSemaphore(d, &si, nullptr, &f.acquired), "vkCreateSemaphore");
     }
-    if (g.tick > 0) { VkQueryPoolCreateInfo q{VK_STRUCTURE_TYPE_QUERY_POOL_CREATE_INFO}; q.queryType = VK_QUERY_TYPE_TIMESTAMP; q.queryCount = frames * 2; check(vkCreateQueryPool(d, &q, nullptr, &queries), "vkCreateQueryPool"); }
+    if (g.tick > 0) { VkQueryPoolCreateInfo q{VK_STRUCTURE_TYPE_QUERY_POOL_CREATE_INFO}; q.queryType = VK_QUERY_TYPE_TIMESTAMP; q.queryCount = frames * 3; check(vkCreateQueryPool(d, &q, nullptr, &queries), "vkCreateQueryPool"); }
     buildPipelines();
 }
 Renderer::~Renderer() {
@@ -277,11 +277,14 @@ void Renderer::drawMesh(VkCommandBuffer c, const Geometry &geometry, const Mesh 
 void Renderer::drawList(VkCommandBuffer c, const Geometry &geometry, const Mesh &m, const std::vector<Instance> &list) { if (!m.count || list.empty()) return; VkDeviceSize at = upload(list); vkCmdBindVertexBuffers(c, 1, 1, &arena.buffer, &at); drawMesh(c, geometry, m, uint32_t(list.size())); }
 
 /// Shrinks the picture when the GPU cannot hold the frame rate, and grows it back when it can.
+/// With the display setting the pace, time spent on a frame includes waiting, and looks nearly full however light the work is. So only frames that
+/// really finish late shrink the picture. Growing back is a careful try, repeated less often each time it fails.
 void Renderer::adapt() {
-    if (!queries || !ring[now].timed) return; uint64_t t[2]; if (vkGetQueryPoolResults(d, queries, uint32_t(now * 2), 2, sizeof t, t, 8, VK_QUERY_RESULT_64_BIT) != VK_SUCCESS) return;
-    double start = double(t[0]) * g.tick, end = double(t[1]) * g.tick; float ms = float(end - max(start, lastEnd)); lastEnd = end; if (!(ms > 0 && ms < 200)) return;       // frames overlap on the GPU, so count from the end of the last one
-    gpuTime += (ms - gpuTime) * 0.06f; if (!dynamic) { scale = 1; return; }
-    if (gpuTime > budget * 0.86f) scale = max(0.55f, scale - 0.004f); else if (gpuTime < budget * 0.66f) scale = min(1.f, scale + 0.002f);
+    if (!queries || !ring[now].timed) return; uint64_t t[3]; if (vkGetQueryPoolResults(d, queries, uint32_t(now * 3), 3, sizeof t, t, 8, VK_QUERY_RESULT_64_BIT) != VK_SUCCESS) return;
+    double start = double(t[0]) * g.tick, end = double(t[1]) * g.tick, shown = double(t[2]) * g.tick; float ms = float(end - max(start, lastEnd)), gap = float(shown - lastEnd); lastEnd = shown; if (!(ms > 0 && ms < 200 && gap > 0)) return;
+    gpuTime += (ms - gpuTime) * 0.06f; pace += (min(gap / budget, 1.5f) - pace) * 0.06f; if (!dynamic) { scale = 1; return; }      // one long hiccup is not a slow GPU
+    if (pace > 1.03f && gpuTime > budget * 0.85f) { if (calm > 0) patience = min(patience * 2, 7200); calm = 0; scale = max(0.55f, scale - 0.004f); }
+    else if (scale < 1 && ++calm > patience) { calm = 1; scale = min(1.f, scale + 0.03f); }
 }
 Renderer::Drawn Renderer::prepare(const Visual &v) {
     auto &rig = models.rigs[size_t(v.character)]; CharacterUniforms u{}; for (int i = 0; i < 8; i++) u.bones[i] = v.bones[i]; u.eye = rig.eye; u.eyeSize = rig.eyeSize; u.gaze = rig.gaze; u.iris = rig.iris; u.coat = rig.coat; u.ghost = {float(v.ghost), 0, 0, 0};
@@ -336,7 +339,7 @@ bool Renderer::draw(World &w, const SceneFrame &s) {
     u.sunColor = V4(t.sunColor, 0); u.ambient = V4(t.ambient, t.haze); u.horizon = V4(t.horizon, t.clouds); u.glow = V4(t.glow, 0); u.zenith = V4(t.zenith, t.night); u.rock = V4(land.rock, land.bare);
     uint32_t frameAt = upload(&u, sizeof u); Drawn player = prepare(s.player), other; if (s.ghost) other = prepare(*s.ghost); cull(w, s, vp, centers, radii); const std::vector<Instance> still{{{0, 0, 0, 0}, {1, 1, 0.5f, 0}}};
 
-    VkCommandBuffer c = fr.commands; VkCommandBufferBeginInfo bi{VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO}; bi.flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT; vkBeginCommandBuffer(c, &bi); if (queries) { vkCmdResetQueryPool(c, queries, uint32_t(now * 2), 2); vkCmdWriteTimestamp(c, VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT, queries, uint32_t(now * 2)); }
+    VkCommandBuffer c = fr.commands; VkCommandBufferBeginInfo bi{VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO}; bi.flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT; vkBeginCommandBuffer(c, &bi); if (queries) { vkCmdResetQueryPool(c, queries, uint32_t(now * 3), 3); vkCmdWriteTimestamp(c, VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT, queries, uint32_t(now * 3)); }
     auto begin = [&](VkRenderPass p, VkFramebuffer f, uint32_t fw, uint32_t fh, uint32_t clears, const VkClearValue *values) {
         VkRenderPassBeginInfo i{VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO}; i.renderPass = p; i.framebuffer = f; i.renderArea.extent = {fw, fh}; i.clearValueCount = clears; i.pClearValues = values; vkCmdBeginRenderPass(c, &i, VK_SUBPASS_CONTENTS_INLINE);
         VkViewport v{0, float(fh), float(fw), -float(fh), 0, 1}; vkCmdSetViewport(c, 0, 1, &v); VkRect2D r{{0, 0}, {fw, fh}}; vkCmdSetScissor(c, 0, 1, &r); boundGeometry = nullptr;      // y points up, as in the shaders this is ported from
@@ -378,8 +381,11 @@ bool Renderer::draw(World &w, const SceneFrame &s) {
     };
     for (int i = 0; i < bloomLevels; i++) { auto &b = bloom[i]; if (i == 0) post(bloomFirst, postPass, b.frame, b.image.width, b.image.height, hdrSet, hdr, uvScale, 1.9f); else post(bloomFirst, postPass, b.frame, b.image.width, b.image.height, bloom[i - 1].set, bloom[i - 1].image, {1, 1}, 0); }
     for (int i = bloomLevels - 1; i > 0; i--) { auto &b = bloom[i - 1]; post(bloomUp, postKeep, b.keep, b.image.width, b.image.height, bloom[i].set, bloom[i].image, {1, 1}, 0); }
+    // The scene goes to the GPU on its own, so that it never waits for the display to hand back an image.
+    if (queries) vkCmdWriteTimestamp(c, VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT, queries, uint32_t(now * 3 + 1)); check(vkEndCommandBuffer(c), "vkEndCommandBuffer");
+    VkSubmitInfo first{VK_STRUCTURE_TYPE_SUBMIT_INFO}; first.commandBufferCount = 1; first.pCommandBuffers = &fr.commands; g.submit(first, VK_NULL_HANDLE); c = fr.finish; vkBeginCommandBuffer(c, &bi);
     post(present, presentPass, swapFrames[image], extent.width, extent.height, hdrSet, hdr, uvScale, 0);
-    if (queries) vkCmdWriteTimestamp(c, VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT, queries, uint32_t(now * 2 + 1)); fr.timed = queries != 0; check(vkEndCommandBuffer(c), "vkEndCommandBuffer");
+    if (queries) vkCmdWriteTimestamp(c, VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT, queries, uint32_t(now * 3 + 2)); fr.timed = queries != 0; check(vkEndCommandBuffer(c), "vkEndCommandBuffer");
 
     VkPipelineStageFlags at = VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT; VkSubmitInfo si{VK_STRUCTURE_TYPE_SUBMIT_INFO}; si.waitSemaphoreCount = 1; si.pWaitSemaphores = &fr.acquired; si.pWaitDstStageMask = &at; si.commandBufferCount = 1; si.pCommandBuffers = &c; si.signalSemaphoreCount = 1; si.pSignalSemaphores = &rendered[image]; g.submit(si, fr.done); now = (now + 1) % frames;
     VkPresentInfoKHR pi{VK_STRUCTURE_TYPE_PRESENT_INFO_KHR}; pi.waitSemaphoreCount = 1; pi.pWaitSemaphores = &rendered[image]; pi.swapchainCount = 1; pi.pSwapchains = &swapchain; pi.pImageIndices = &image; VkResult r; { std::lock_guard l(g.queueLock); r = vkQueuePresentKHR(g.queue, &pi); }

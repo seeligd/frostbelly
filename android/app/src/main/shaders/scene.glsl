@@ -58,9 +58,9 @@ float cascade(int slice, vec3 world, float radius, out float inside) {
 /// Sharp shadow maps nearby, fading into `baked` further away.
 float sunShadow(vec3 world, float baked) {
     float in0, in1, s = baked, dist = distance(world, u.camera.xyz);
+    float s0 = 1.0; in0 = 0.0; if (dist < 60.0) { s0 = cascade(0, world, 2.6 / 2048.0, in0); if (in0 >= 1.0) return s0; }      // the wider map would be covered up
     if (dist < 190.0) { float s1 = cascade(1, world, 1.1 / 2048.0, in1); s = mix(baked, s1, in1); }
-    if (dist < 60.0) { float s0 = cascade(0, world, 2.6 / 2048.0, in0); s = mix(s, s0, in0); }
-    return s;
+    return mix(s, s0, in0);
 }
 vec3 shadeObject(vec3 albedo, vec3 N, vec3 world, float gloss, float shadow, float wrapAmount, float rim) {
     vec3 V = normalize(u.camera.xyz - world), sun = u.sun.xyz, H = normalize(V + sun), direct = u.sunColor.rgb * u.sun.w * shadow;

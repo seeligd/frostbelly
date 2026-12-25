@@ -154,14 +154,13 @@ static float cascade(depth2d_array<float> map, float4x4 m, float3 world, uint sl
 
 /// Sharp shadow maps nearby, fading into `baked` further away.
 static float sunShadow(depth2d_array<float> map, constant FrameUniforms &u, float3 world, float baked) {
-    float in0, in1;
-    float s1 = cascade(map, u.shadow[1], world, 1, 1.1 / 2048, in1);
-    float s = mix(baked, s1, in1);
+    float in0 = 0, in1, s0 = 1;
     if (distance(world, u.camera.xyz) < 60) {
-        float s0 = cascade(map, u.shadow[0], world, 0, 2.6 / 2048, in0);
-        s = mix(s, s0, in0);
+        s0 = cascade(map, u.shadow[0], world, 0, 2.6 / 2048, in0);
+        if (in0 >= 1) return s0;       // the wider map would be covered up
     }
-    return s;
+    float s1 = cascade(map, u.shadow[1], world, 1, 1.1 / 2048, in1);
+    return mix(mix(baked, s1, in1), s0, in0);
 }
 
 // MARK: Terrain
