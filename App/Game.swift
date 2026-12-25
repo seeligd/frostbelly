@@ -324,7 +324,8 @@ final class Game {
         hudClock = 0
         var trail = hud.trail; let place = SIMD2(s.position.x, s.distance)
         while let l = trail.last, l.y > place.y { trail.removeLast() }      // put back on the run after a fall
-        if place.y - (trail.last?.y ?? -.infinity) > course.length / 90 { trail.append(place) }
+        if place.y - (trail.last?.y ?? -.infinity) > 5 { trail.append(place) }
+        if trail.count > 40 { trail.removeFirst(trail.count - 40) }        // the map only shows the last 100 m or so
         let new = HUD(time: s.elapsed, fish: s.fishCount, speed: Int(s.speed * 3.6), progress: clamp(s.distance / course.length, 0, 1), count: hud.count,
                       canPaddle: !s.airborne && s.speed < Racer.paddleLimit * 0.92,
                       boost: (s.boost * 5).rounded() / 5, superJump: (s.superJump * 5).rounded() / 5, magnet: (s.magnet * 5).rounded() / 5,
