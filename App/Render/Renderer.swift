@@ -31,7 +31,8 @@ final class Renderer {
     }
     private let pipe: Pipelines
     private let depthWrite: MTLDepthStencilState, depthRead: MTLDepthStencilState, depthShadow: MTLDepthStencilState
-    private let pineNear, pineMid, pineFar, rockNear, rockFar, fish, flagA, flagB, startGate, finishGate, mountains, paint: Mesh
+    private let pineNear, pineMid, pineFar, rockNear, rockFar, fish, flagA, flagB, startGate, finishGate, mountains, paint, spire: Mesh
+    private let structures: Mesh?
     private let grid: Mesh, characters: [Mesh], powers: [Mesh]
     private let heightTexture, bakedTexture, maskTexture, noiseTexture, trailTexture, shadowMap: MTLTexture
 
@@ -76,6 +77,8 @@ final class Renderer {
         characters = built.map(mesh); powers = PowerKind.allCases.map { mesh(Models.power($0)) }
         mountains = mesh(Models.mountains()); paint = mesh(Models.kickerPaint(course))
         flagA = mesh(Models.flag(Models.rgb(0.95, 0.22, 0.10))); flagB = mesh(Models.flag(Models.rgb(0.05, 0.45, 0.60)))
+        spire = mesh(Models.spire())
+        let built3D = Structures.build(course); structures = built3D.indices.isEmpty ? nil : mesh(built3D)
         startGate = mesh(Models.gate(halfWidth: course.halfWidth(4) * 0.8, finish: false))
         finishGate = mesh(Models.gate(halfWidth: course.halfWidth(course.length) * 0.8, finish: true))
 
@@ -354,7 +357,7 @@ final class Renderer {
 
         // Cull and sort objects into detail levels.
         let frustum = Frustum(vp)
-        var near: [ObjectInstance] = [], mid: [ObjectInstance] = [], far: [ObjectInstance] = [], rocksN: [ObjectInstance] = [], rocksF: [ObjectInstance] = []
+        var near: [ObjectInstance] = [], mid: [ObjectInstance] = [], far: [ObjectInstance] = [], rocksN: [ObjectInstance] = [], spires: [ObjectInstance] = [], rocksF: [ObjectInstance] = []
         var cast: [[[ObjectInstance]]] = [[[], []], [[], []]]
         for o in course.obstacles {
             let p = o.position, dz = p.z - s.camera.z
@@ -364,15 +367,17 @@ final class Renderer {
             if d < 200 {
                 for c in 0..<2 {
                     let off = mid3 - centers[c], across = off - theme.sun * simd_dot(off, theme.sun)
-                    if simd_length(across) < radii[c] * 1.42 + o.height * 0.5 { cast[c][tree ? 0 : 1].append(inst) }
+                    if o.kind != .ice, simd_length(across) < radii[c] * 1.42 + o.height * 0.5 { cast[c][tree ? 0 : 1].append(inst) }
                 }
             }
             guard frustum.contains(mid3, radius: o.height * 0.62) else { continue }
             // Never let something between the camera and the racer fill the screen.
             if p.z > s.racerPosition.z + 0.8, simd_length(SIMD2(p.x - s.camera.x, p.z - s.camera.z)) < (tree ? o.height * 0.24 : o.radius * 1.2) + 1.2 { continue }
             if tree { if d < 38 { near.append(inst) } else if d < 130 { mid.append(inst) } else { far.append(inst) } }
+            else if o.kind == .ice { spires.append(ObjectInstance(positionYaw: V4(p, o.yaw), scale: V4(o.height, o.height, o.variant, 0))) }
             else if d < 50 { rocksN.append(inst) } else { rocksF.append(inst) }
         }
+        let still = [ObjectInstance(positionYaw: .zero, scale: V4(1, 1, 0.5, 0))]
         var fishes: [ObjectInstance] = []
         for (i, f) in course.fish.enumerated() where !(i < s.collected.count && s.collected[i]) {
             guard abs(f.z - s.camera.z) < 260, frustum.contains(f, radius: 0.7) else { continue }
@@ -420,7 +425,8 @@ final class Renderer {
                 e.setFrontFacing(.counterClockwise); e.setCullMode(.none)
                 e.setVertexBuffer(arena, offset: uniformOffset, index: 0); var slice = UInt32(c); e.setVertexBytes(&slice, length: 4, index: 3)
                 e.setRenderPipelineState(pipe.objectShadow)
-                objects(e, c == 0 ? pineNear : pineMid, cast[c][0]); objects(e, rockFar, cast[c][1])
+                objects(e, c == 0 ? pineNear : pineMid, cast[c][0]); objects(e, rockFar, cast[c][1]); objects(e, spire, spires)
+                if let structures { objects(e, structures, still) }
                 if c == 0 { for (i, m) in [flagA, flagB, startGate, finishGate].enumerated() { objects(e, m, propLists[i]) }; objects(e, fish, fishes); for (i, m) in powers.enumerated() { objects(e, m, powerLists[i]) } }
                 e.setRenderPipelineState(pipe.characterShadow); drawCharacter(e, player)
             }
@@ -462,6 +468,8 @@ final class Renderer {
             objects(e, pineNear, near); objects(e, rockNear, rocksN); objects(e, fish, fishes)
             for (i, m) in powers.enumerated() { objects(e, m, powerLists[i]) }
             for (i, m) in [flagA, flagB, startGate, finishGate].enumerated() { objects(e, m, propLists[i]) }
+            objects(e, spire, spires)
+            if let structures { objects(e, structures, still) }
             objects(e, paint, [ObjectInstance(positionYaw: .zero, scale: V4(1, 1, 0.5, 0))])
             objects(e, pineMid, mid); objects(e, rockFar, rocksF); objects(e, pineFar, far)
 

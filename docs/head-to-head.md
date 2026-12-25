@@ -41,7 +41,7 @@ This is what the ghost already does: `Snapshot` is one racer at one instant, `Pu
 |---|---|
 | Do racers bump into each other? | Not at first. Each device sees the other slightly in the past, so contact would look unfair to one side. Gentle nudges could come later. |
 | Shared fish and power-ups? | No. Each player has their own, so nothing vanishes just before you reach it. |
-| Different characters? | Yes. An autopilot finishes within about 6% on every course with any of them. |
+| Different characters? | Yes. Averaged over the four courses, an autopilot finishes within about 2% with any of them, though each course suits someone. |
 | Help for whoever is behind? | None. Perhaps an optional slipstream later. |
 
 ## Needed from David

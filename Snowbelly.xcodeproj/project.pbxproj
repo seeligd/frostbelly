@@ -23,6 +23,7 @@
 		A9FE58526758E1B70CE24B3A /* GhostStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = E4E07A384E511205FD64F5CC /* GhostStore.swift */; };
 		AEE3AE16A60D87BEB2FC4F12 /* Interface.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0C326C427EDDCEB364DCE6D1 /* Interface.swift */; };
 		B512517D2680E480A0EB3BE9 /* Input.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3C2DEDD167E370DC0C765F1C /* Input.swift */; };
+		BA39FD47C0BA7AA5A622CFC1 /* Structures.swift in Sources */ = {isa = PBXBuildFile; fileRef = 693EB3E36F360523166C7F75 /* Structures.swift */; };
 		C0F268838DA77BF25C63ED12 /* SnowbellyApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 459B44ED74655E76103C103D /* SnowbellyApp.swift */; };
 		EECAB4E4F930401DB2F07241 /* Characters.swift in Sources */ = {isa = PBXBuildFile; fileRef = B46179C75C8AA8A7A4B54E66 /* Characters.swift */; };
 		F22A52B8570577A8EFC6DED0 /* Effects.swift in Sources */ = {isa = PBXBuildFile; fileRef = DB5B3998D74B60872DD09888 /* Effects.swift */; };
@@ -53,6 +54,7 @@
 		483CE6674DB0942A55C7F06F /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		532795582D246B72DBA96C1E /* Snowbelly.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = Snowbelly.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		619B09C1EE177BD884C22468 /* ShaderTypes.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = ShaderTypes.h; sourceTree = "<group>"; };
+		693EB3E36F360523166C7F75 /* Structures.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Structures.swift; sourceTree = "<group>"; };
 		6CBAF6EFDE86008DB9BFEB56 /* Audio.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Audio.swift; sourceTree = "<group>"; };
 		75C8E9759343C844274E060C /* Puppet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Puppet.swift; sourceTree = "<group>"; };
 		879C2991BFBAE720C8ED2D1F /* Game.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Game.swift; sourceTree = "<group>"; };
@@ -127,6 +129,7 @@
 				F02A85D582C114A10BA0AC02 /* Renderer.swift */,
 				202AA13FE7EA853DFDB48D16 /* Shaders.metal */,
 				619B09C1EE177BD884C22468 /* ShaderTypes.h */,
+				693EB3E36F360523166C7F75 /* Structures.swift */,
 				145890510BEF63BDE08559F9 /* Theme.swift */,
 			);
 			path = Render;
@@ -264,6 +267,7 @@
 				07777EA4045DA676734C2BB4 /* Renderer.swift in Sources */,
 				1E5F3C1D8EEE76F64082ACD8 /* Shaders.metal in Sources */,
 				C0F268838DA77BF25C63ED12 /* SnowbellyApp.swift in Sources */,
+				BA39FD47C0BA7AA5A622CFC1 /* Structures.swift in Sources */,
 				133D3C730F486820BA095154 /* Theme.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -393,7 +397,7 @@
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				CODE_SIGN_STYLE = Automatic;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 4;
+				CURRENT_PROJECT_VERSION = 5;
 				DEAD_CODE_STRIPPING = YES;
 				DEBUG_INFORMATION_FORMAT = dwarf;
 				DEVELOPMENT_TEAM = VPJ67Y6LD9;
@@ -415,7 +419,7 @@
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 27.0;
 				MACOSX_DEPLOYMENT_TARGET = 27.0;
-				MARKETING_VERSION = 0.3.0;
+				MARKETING_VERSION = 0.4.0;
 				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
 				MTL_FAST_MATH = YES;
 				ONLY_ACTIVE_ARCH = YES;
@@ -478,7 +482,7 @@
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				CODE_SIGN_STYLE = Automatic;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 4;
+				CURRENT_PROJECT_VERSION = 5;
 				DEAD_CODE_STRIPPING = YES;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
 				DEVELOPMENT_TEAM = VPJ67Y6LD9;
@@ -494,7 +498,7 @@
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 27.0;
 				MACOSX_DEPLOYMENT_TARGET = 27.0;
-				MARKETING_VERSION = 0.3.0;
+				MARKETING_VERSION = 0.4.0;
 				MTL_ENABLE_DEBUG_INFO = NO;
 				MTL_FAST_MATH = YES;
 				PRODUCT_NAME = "$(TARGET_NAME)";

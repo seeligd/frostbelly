@@ -13,9 +13,10 @@ A downhill belly-sliding racer for iPhone, iPad and Mac (OS 27, Apple silicon). 
 
 ## Develop
 - `scripts/build.sh mac` or `scripts/build.sh sim`
-- `scripts/shots.sh <folder> 5,14,43 [--slalom|--title|--icon] [--course 0-3] [--character 0-2] [--power N] [--ghost 0-2] [--signature] [--size 1600x740]`: autopilot screenshots and GPU timings
+- `scripts/shots.sh <folder> 5,14,43 [--slalom|--title|--icon] [--course 0-3] [--character 0-2] [--power N] [--ghost 0-2] [--signature] [--tunnel] [--look <distance>] [--size 1600x740]`: autopilot screenshots and GPU timings
 - Launch a debug build with `--demo` to watch the autopilot race
 - Character handling is data too: `Core/Sources/SnowCore/Handling.swift`. The tests check that racers stay close in time
+- Pits, bridges, the bobsled tunnel, arches and ice spires are part of a `CourseSpec`. Raise its `version` when a layout changes: best times and ghosts are kept per version
 - New courses are data: add a `CourseSpec` in `Core/Sources/SnowCore/Courses.swift`
 
 ## Controls

@@ -20,7 +20,7 @@ public struct RacerInput: Sendable, Equatable {
 }
 
 public enum RacerEvent: Sendable, Equatable {
-    case jumped(Float), landed(Float), hitTree(Float), hitRock(Float), fish(Int), power(Int), tricked(Flick), landedTricks(Int), tumbled, finished, respawned
+    case jumped(Float), landed(Float), hitTree(Float), hitRock(Float), fish(Int), power(Int), tricked(Flick), landedTricks(Int), tumbled, comboLost, fell, finished, respawned
 }
 
 /// Everything about a racer that a replay, ghost or remote player needs.
@@ -42,6 +42,8 @@ public struct RacerState: Sendable {
     public var trickProgress: Float = 0
     /// Tricks finished during this flight, and over the whole race.
     public var combo = 0, tricks = 0
+    /// Seconds spent dropping into a pit; 0 when not.
+    public var falling: Float = 0
     public var speed: Float { simd_length(velocity) }
     public var distance: Float { -position.z }
     public static func direction(_ h: Float) -> SIMD3<Float> { SIMD3(sin(h), 0, -cos(h)) }
@@ -56,11 +58,14 @@ public struct Racer: Sendable {
     static let gravity = SIMD3<Float>(0, -9.81, 0)
 
     public let course: Course, handling: Handling
-    public private(set) var state = RacerState()
+    public fileprivate(set) var state = RacerState()
     public private(set) var collected: [Bool]
     public var events: [RacerEvent] = []
     public private(set) var takenPowers: [Bool]
     private var stuck: Float = 0, queued: Flick?, queueTime: Float = 0, pressedInAir = false, reward: Float = 0
+    /// A landed combo only counts for good after a clean moment on the snow.
+    static let comboGrace: Float = 1.2
+    private var unsettled: (time: Float, tricks: Int, boost: Float) = (0, 0, 0)
 
     public init(course: Course, handling: Handling = Handling()) {
         self.course = course; self.handling = handling
@@ -74,7 +79,10 @@ public struct Racer: Sendable {
     public mutating func step(_ input: RacerInput) {
         let dt = Self.dt
         if !state.finished { state.elapsed += dt }
+        if state.falling > 0 { fall(dt); return }
         state.stun = max(0, state.stun - dt)
+        unsettled.time -= dt
+        if unsettled.time <= 0 { unsettled = (0, 0, 0) }
         state.boost = max(0, state.boost - dt); state.superJump = max(0, state.superJump - dt); state.magnet = max(0, state.magnet - dt)
         let control: Float = state.stun > 0 ? 0.35 : 1
         let wanted = state.finished ? 0 : clamp(input.steer, -1, 1) * control
@@ -91,7 +99,12 @@ public struct Racer: Sendable {
         } else { updateJump(input, dt) }
         updateTricks(flick, dt)
         state.position += state.velocity * dt
+        if let rim = course.pitRim(x: state.position.x, z: state.position.z), state.position.y < rim - 1.3,
+           !course.ground(x: state.position.x, z: state.position.z, y: state.position.y).deck {
+            loseCombo(); state.falling = dt; state.airborne = true; events.append(.fell); return
+        }
         contact(dt)
+        ride(dt)
         collide()
         collectFish()
         collectPowers()
@@ -103,13 +116,40 @@ public struct Racer: Sendable {
     }
 
     public mutating func respawn() {
-        let z = state.position.z, x = course.center(-z), s = course.surface(x: x, z: z)
+        // Never put anyone back over a pit.
+        var d = state.distance
+        for p in course.spec.pits where d > p.d - 12 && d < p.end + 6 { d = p.end + 6 }
+        let z = -d, x = course.center(d), s = course.surface(x: x, z: z)
         state.position = SIMD3(x, s.height, z); state.normal = s.normal
         state.velocity = .zero; state.heading = 0; state.airborne = false; state.stun = 0
         state.charge = 0; state.charging = false
-        state.trick = nil; state.combo = 0; queued = nil; reward = 0
+        state.trick = nil; state.combo = 0; queued = nil; reward = 0; unsettled = (0, 0, 0); state.falling = 0; state.boost = 0; state.airTime = 0
         stuck = 0
         events.append(.respawned)
+    }
+
+    private mutating func fall(_ dt: Float) {
+        state.falling += dt; state.airTime += dt
+        state.velocity += Self.gravity * dt
+        state.velocity.x *= 1 - 3 * dt; state.velocity.z *= 1 - 3 * dt      // the far wall is not far away
+        state.position += state.velocity * dt
+        if state.falling > 0.75 { respawn() }
+    }
+
+    /// The tunnel pulls you along, and its walls and roof keep you in.
+    private mutating func ride(_ dt: Float) {
+        guard let t = course.tunnelPath(state.distance), !state.finished else { return }
+        let dx = state.position.x - t.x, up = state.position.y - t.floor
+        guard abs(dx) < Tunnel.half + 0.6, up < Tunnel.headroom + 0.8 else { return }
+        if t.open > 0.5, !state.airborne, !state.braking {
+            state.velocity += RacerState.direction(state.heading) * (17 * max(0, 1 - state.speed / 50) * dt)
+        }
+        guard t.covered else { return }
+        if abs(dx) > Tunnel.half {
+            state.position.x = t.x + (dx > 0 ? Tunnel.half : -Tunnel.half)
+            if state.velocity.x * dx > 0 { state.velocity.x *= -0.2 }
+        }
+        if up > Tunnel.headroom - 1 { state.position.y = t.floor + Tunnel.headroom - 1; state.velocity.y = min(0, state.velocity.y) }
     }
 
     private mutating func ground(_ input: RacerInput, _ dt: Float) {
@@ -205,6 +245,14 @@ public struct Racer: Sendable {
         }
     }
 
+    /// Crashing out of a combo, in the air or just after landing, takes its tricks and its boost back.
+    private mutating func loseCombo() {
+        let lost = state.combo + unsettled.tricks, had = lost > 0 || state.trick != nil
+        state.tricks = max(0, state.tricks - lost); state.boost = max(0, state.boost - unsettled.boost)
+        state.trick = nil; state.combo = 0; queued = nil; reward = 0; unsettled = (0, 0, 0)
+        if had { events.append(.comboLost) }
+    }
+
     private func length(of trick: Flick) -> Float { (trick == .signature ? Self.signatureDuration : Self.trickDuration) * handling.trickTime }
 
     private func hasAir(for time: Float) -> Bool {
@@ -222,12 +270,13 @@ public struct Racer: Sendable {
         if let trick = state.trick {
             if state.trickProgress > 0.80 { complete(trick) }
             else {
-                state.velocity *= 0.62; state.stun = 0.6; state.combo = 0; reward = 0
-                events.append(.tumbled)
+                state.velocity *= 0.62; state.stun = 0.6; state.trick = nil
+                loseCombo(); events.append(.tumbled)
             }
-            state.trick = nil
         }
-        if state.combo > 0 { state.boost = min(4, state.boost + reward); events.append(.landedTricks(state.combo)) }
+        if state.combo > 0 { state.boost = min(4, state.boost + reward); events.append(.landedTricks(state.combo))
+            unsettled = (Self.comboGrace, unsettled.tricks + state.combo, unsettled.boost + reward)
+        }
         state.combo = 0; reward = 0
     }
 
@@ -241,7 +290,7 @@ public struct Racer: Sendable {
     }
 
     private mutating func contact(_ dt: Float) {
-        let s = course.surface(x: state.position.x, z: state.position.z)
+        let s = course.ground(x: state.position.x, z: state.position.z, y: state.position.y)
         let gap = state.position.y - s.height
         let vn = simd_dot(state.velocity, s.normal)
         if state.airborne {
@@ -287,6 +336,7 @@ public struct Racer: Sendable {
         if vn < -2 {
             state.stun = 0.6 * (1 - handling.toughness * 0.5)
             events.append(o.kind == .tree ? .hitTree(-vn) : .hitRock(-vn))
+            loseCombo()
         }
     }
 
@@ -301,9 +351,18 @@ public struct Racer: Sendable {
     }
 }
 
+// Test hooks.
+extension Racer {
+    mutating func debugPlace(x: Float, d: Float, y: Float, speed: Float, toward tx: Float? = nil, at td: Float = 0) {
+        state.position = SIMD3(x, y, -d); state.heading = tx.map { atan2($0 - x, td - d) } ?? 0
+        state.velocity = RacerState.direction(state.heading) * speed
+    }
+}
+
 /// Drives the title-screen demo and proves in tests that courses can be finished.
 public struct Autopilot: Sendable {
-    public init() {}
+    public var takesTunnel = false
+    public init(takesTunnel: Bool = false) { self.takesTunnel = takesTunnel }
     public func input(for s: RacerState, on course: Course, collected: [Bool]) -> RacerInput {
         let look = max(9, s.speed * 0.85), d = s.distance + look
         var target = course.center(d)
@@ -314,7 +373,15 @@ public struct Autopilot: Sendable {
                 if !collected[i], ahead > 5, ahead < best, abs(f.x - s.position.x) < ahead * 0.7 { best = ahead; target = f.x }
             }
         }
-        var steerTo = atan2(target - s.position.x, min(best, look))
+        var reach = min(best, look)
+        if takesTunnel, let t = course.spec.tunnel, s.distance > t.start - 60, let p = course.tunnelPath(max(d, t.start + 1)) { target = p.x; reach = max(look, t.start + 1 - s.distance) }
+        // Pits come first: line up with the bridge, or pass on the roomier side.
+        if let p = course.spec.pits.first(where: { s.distance < $0.end + 2 && s.distance > $0.d - 75 }) {
+            let along = clamp(d, p.d - 2, p.end + 2)
+            let u = p.bridge?.u ?? (p.u > 0 ? -1 : 1) * (course.halfWidth(p.d) * 0.5 + max(0, p.width / 2 - abs(p.u)) * 0.5)
+            target = course.center(along) + u; reach = max(4, along - s.distance)
+        }
+        var steerTo = atan2(target - s.position.x, reach)
         for off in stride(from: Float(0), through: look + 8, by: 8) {
             course.forObstacles(nearZ: s.position.z - off) { o in
                 let ahead = s.position.z - o.position.z

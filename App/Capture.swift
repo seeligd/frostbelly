@@ -53,6 +53,12 @@ enum Capture {
             run.time = r.state.elapsed; game.ghost = GhostRun(data: run.data)
         } else { game.ghost = nil }
         // Fly every jump with the signature move, up close.
+        if args.contains("--tunnel") { let pilot = Autopilot(takesTunnel: true); game.script = { s in pilot.input(for: s, on: course, collected: [Bool](repeating: false, count: course.fish.count)) } }
+        // Look down the run from above a given distance.
+        if let k = args.firstIndex(of: "--look"), let d = Float(args[k + 1]) {
+            let eye = V3(course.center(d), course.surface(x: course.center(d), z: -d).height + 7, -d), at = V3(course.center(d + 26), course.surface(x: course.center(d + 26), z: -d - 26).height, -d - 26)
+            game.cameraOverride = { _ in (eye, simd_normalize(at - eye), 1.0) }
+        }
         if args.contains("--signature") {
             let pilot = Autopilot()
             game.script = { s in

@@ -55,10 +55,10 @@ final class Game {
     init(course: Course, input: InputController, audio: AudioEngine?) {
         self.course = course; self.input = input; self.audio = audio
         racer = Racer(course: course, handling: Character.selected.handling); previous = racer.state
-        ghost = GhostStore.load(course.spec.id)
+        ghost = GhostStore.load(course.spec.recordKey)
     }
 
-    private var bestKey: String { "best.\(course.spec.id)" }
+    private var bestKey: String { "best.\(course.spec.recordKey)" }
     var best: Float? { let v = UserDefaults.standard.float(forKey: bestKey); return v > 0 ? v : nil }
 
     // MARK: Flow
@@ -149,7 +149,7 @@ final class Game {
         let time = racer.state.elapsed, old = best, isBest = old.map { time < $0 } ?? true
         if isBest, !forceAutopilot { UserDefaults.standard.set(time, forKey: bestKey) }
         // Best times from before ghosts existed have no recording, so compare with the ghost itself.
-        if !forceAutopilot, ghost.map({ time < $0.time }) ?? true { recording.time = time; ghost = recording; GhostStore.save(recording, course: course.spec.id) }
+        if !forceAutopilot, ghost.map({ time < $0.time }) ?? true { recording.time = time; ghost = recording; GhostStore.save(recording, course: course.spec.recordKey) }
         result = Result(time: time, fish: racer.state.fishCount, tricks: racer.state.tricks, best: isBest ? time : old, isBest: isBest)
         phase = .finished
     }
@@ -187,6 +187,10 @@ final class Game {
                 shake = max(shake, 0.7); puppet.spin = 1
                 particles.burst(at: p, velocity: v, count: 60, power: 3)
                 if live { audio?.play(.crash); input.haptic(1); say("Oof!") }
+            case .comboLost: if live { say("Combo lost!") }
+            case .fell:
+                particles.burst(at: p, velocity: v * 0.3, count: 40, power: 2)
+                if live { audio?.play(.whoosh); input.haptic(1); say("Whoops!") }
             case .finished:
                 if live { audio?.play(.finish); say("Finish!") }
             case .respawned: lastTrail = nil; cameraReady = false
@@ -209,13 +213,13 @@ final class Game {
     private func effects(_ s: RacerState, _ dt: Float) {
         scene.stamps.removeAll(keepingCapacity: true)
         let slide = abs(s.slip), fwd = RacerState.direction(s.heading), side = V3(cos(s.heading), 0, sin(s.heading))
-        let gap = s.position.y - course.surface(x: s.position.x, z: s.position.z).height
-        if !s.airborne || gap < 0.09 {
-            if let l = lastTrail, simd_distance(l, s.position) < 4, simd_distance(l, s.position) > 0.0005 {
+        let under = course.ground(x: s.position.x, z: s.position.z, y: s.position.y), gap = s.position.y - under.height
+        if s.falling == 0, !s.airborne || gap < 0.09 {
+            if under.deck { lastTrail = nil } else if let l = lastTrail, simd_distance(l, s.position) < 4, simd_distance(l, s.position) > 0.0005 {
                 let deep = lerp(0.105, 0.018, s.ice), w = 0.27 + min(0.22, slide * 0.03)
                 scene.stamps.append(TrailStamp(a: V4(l.x, l.z, s.position.x, s.position.z), b: V4(w, deep, deep * 0.55, 0)))
             }
-            lastTrail = s.position
+            if !under.deck { lastTrail = s.position }
             let edge = abs(s.steer) * smoothstep(6, 20, s.speed)
             let amount = (min(slide, 9) * 0.14 + edge * 0.75 + (s.braking ? 0.7 : 0.05)) * min(1, s.speed / 11) * lerp(1, 0.3, s.ice)
             var n = amount * 340 * dt + particles.random(0...1)
@@ -262,6 +266,10 @@ final class Game {
             cameraPos += (target - cameraPos) * V3(k, 1 - exp(-stiffness * 0.8 * dt), k)
             cameraDir = simd_normalize(simd_mix(cameraDir, simd_normalize(look - cameraPos), V3(repeating: 1 - exp(-10 * dt))))
             fov += (wantFOV - fov) * (1 - exp(-2.5 * dt))
+        }
+        // Inside the bobsled run the camera stays under the roof with the racer.
+        if phase != .title, let t = course.tunnelPath(-cameraPos.z), t.covered, abs(s.position.x - t.x) < Tunnel.half + 6, s.position.y < t.floor + Tunnel.headroom, abs(cameraPos.x - t.x) < 7 {
+            cameraPos.x = clamp(cameraPos.x, t.x - 3, t.x + 3); cameraPos.y = min(cameraPos.y, t.floor + 4.2)
         }
         cameraPos.y = max(cameraPos.y, course.surface(x: cameraPos.x, z: cameraPos.z).height + 0.75)
         shake = max(0, shake - dt * 1.7)
