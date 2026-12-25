@@ -6,7 +6,11 @@ import SnowCore
 @MainActor @Observable
 final class Game {
     enum Phase: Equatable { case title, tutorial, countdown, racing, paused, finished }
-    struct HUD: Equatable { var time: Float = 0, fish = 0, speed = 0, progress: Float = 0, count = 3, canPaddle = true, boost: Float = 0, superJump: Float = 0, magnet: Float = 0 }
+    struct HUD: Equatable { var time: Float = 0, fish = 0, speed = 0, progress: Float = 0, count = 3, canPaddle = true, boost: Float = 0, superJump: Float = 0, magnet: Float = 0
+        /// For the route map: across and down the course, and the line taken so far.
+        var place = SIMD2<Float>.zero, ghost: SIMD2<Float>?, trail: [SIMD2<Float>] = [] }
+    /// How the title screen looks at the demo run. Dragging turns and lifts the view, pinching zooms.
+    struct Orbit { var turn: Float = 2.5, lift: Float = 0.20, zoom: Float = 1, held = false, moved = false, rest: Float = 0, spin: Float = 0 }
     struct Result: Equatable { var time: Float, fish: Int, tricks: Int, best: Float?, isBest: Bool }
 
     private(set) var character = Character.selected
@@ -25,6 +29,9 @@ final class Game {
     /// Developer captures: replaces the autopilot with scripted driving.
     @ObservationIgnored var cameraOverride: ((RacerState) -> (V3, V3, Float))?
     @ObservationIgnored var script: ((RacerState) -> RacerInput)?
+    @ObservationIgnored private(set) lazy var map = RouteMap(course)
+    @ObservationIgnored private var orbit = Orbit()
+    @ObservationIgnored private var ghostPlace: SIMD2<Float>?
     var totalFish: Int { course.fish.count }
 
     @ObservationIgnored private var racer: Racer
@@ -71,6 +78,14 @@ final class Game {
     }
     func finishTutorial() { UserDefaults.standard.set(true, forKey: "seenTutorial"); beginCountdown() }
     private func beginCountdown() { countdown = 3.2; phase = .countdown; input.recenter() }
+    /// Turns the title view by a drag, in points.
+    func look(dx: Float, dy: Float, dt: Float) {
+        orbit.held = true; orbit.moved = true; orbit.rest = 0
+        orbit.turn -= dx * 0.0075; orbit.lift = clamp(orbit.lift + dy * 0.005, 0.05, 1.10)
+        if dt > 0 { orbit.spin = lerp(orbit.spin, clamp(-dx * 0.0075 / dt, -4, 4), 0.4) }
+    }
+    func zoom(by k: Float) { orbit.held = true; orbit.moved = true; orbit.rest = 0; orbit.spin = 0; orbit.zoom = clamp(orbit.zoom / max(0.2, k), 0.6, 5) }
+    func endLook() { orbit.held = false }
     func pause() { if phase == .racing || phase == .countdown { phase = .paused } }
     func resume() { if phase == .paused { phase = racer.state.elapsed > 0 ? .racing : .countdown } }
     func quit() { reset(); phase = .title }
@@ -203,9 +218,11 @@ final class Game {
 
     /// The best run, faint when it would get in the way.
     private func ghostVisual(_ s: RacerState, _ dt: Float) -> RacerVisual? {
+        ghostPlace = nil
         guard phase == .countdown || phase == .racing, let ghost, let who = Character(rawValue: ghost.character),
               let g = ghost.state(at: runClock, on: course) else { return nil }
         var v = ghostPuppet.pose(g, as: who, dt: dt, time: clock + 1.7, course: course)
+        ghostPlace = SIMD2(g.position.x, g.distance)
         let gap = simd_distance(g.position, s.position)
         guard gap > 0.7, simd_distance(g.position + V3(0, 0.4, 0), cameraPos) > 1.8 else { return nil }
         v.ghost = gap < 2.5 ? 2 : gap < 4.5 ? 3 : 4
@@ -248,8 +265,13 @@ final class Game {
         let moving = s.speed > 2 ? simd_normalize(V3(s.velocity.x, 0, s.velocity.z) + RacerState.direction(s.heading) * 2) : RacerState.direction(s.heading)
         var stiffness: Float = 7
         if phase == .title {
-            let a = clock * 0.16 + 2.5, r: Float = 5.2
-            target = s.position + V3(sin(a) * r, 1.7 + 0.5 * sin(clock * 0.23), cos(a) * r); look = s.position + V3(-cos(a), 0, sin(a)) * 1.5 + V3(0, 0.75, 0); stiffness = 9    // racer sits right of the title
+            // Drifts round the racer on its own, and picks up again a few seconds after being let go.
+            if !orbit.held {
+                orbit.rest += dt; orbit.turn += (orbit.spin + 0.16 * smoothstep(2, 4, orbit.rest + (orbit.moved ? 0 : 9))) * dt; orbit.spin *= exp(-3.5 * dt)
+            }
+            let a = orbit.turn, e = orbit.lift + (orbit.moved ? 0 : 0.05 * sin(clock * 0.23)), r = 5.2 * orbit.zoom * (1 + 3.2 * smoothstep(0.30, 1.15, e))      // from higher up, from farther back
+            target = s.position + V3(sin(a) * cos(e) * r, 0.75 + sin(e) * r, cos(a) * cos(e) * r)
+            look = s.position + V3(-cos(a), 0, sin(a)) * ((0.29 + 0.13 * smoothstep(0.25, 0.8, e)) * r) - V3(sin(a), 0, cos(a)) * (0.13 * r * smoothstep(0.25, 0.8, e)) + V3(0, 0.75, 0); stiffness = orbit.held ? 22 : 9    // racer sits right of the title
         } else if racer.state.finished {
             let a = finishClock * 0.35 + 0.5
             target = s.position + V3(sin(a) * 4.6, 1.5, cos(a) * 4.6); look = s.position + V3(0, 0.55, 0); stiffness = 2.5
@@ -300,9 +322,13 @@ final class Game {
         hudClock += dt
         guard hudClock > 1 / 15, phase != .title else { return }     // text does not need 120 updates a second
         hudClock = 0
+        var trail = hud.trail; let place = SIMD2(s.position.x, s.distance)
+        while let l = trail.last, l.y > place.y { trail.removeLast() }      // put back on the run after a fall
+        if place.y - (trail.last?.y ?? -.infinity) > course.length / 90 { trail.append(place) }
         let new = HUD(time: s.elapsed, fish: s.fishCount, speed: Int(s.speed * 3.6), progress: clamp(s.distance / course.length, 0, 1), count: hud.count,
                       canPaddle: !s.airborne && s.speed < Racer.paddleLimit * 0.92,
-                      boost: (s.boost * 5).rounded() / 5, superJump: (s.superJump * 5).rounded() / 5, magnet: (s.magnet * 5).rounded() / 5)
+                      boost: (s.boost * 5).rounded() / 5, superJump: (s.superJump * 5).rounded() / 5, magnet: (s.magnet * 5).rounded() / 5,
+                      place: place, ghost: ghostPlace, trail: trail)
         if new != hud { hud = new }
         // Name a side route once clearly on it, without talking over a trick or pickup.
         let lane = course.nearestLane(x: s.position.x, d: s.distance), main = course.lane(0, s.distance)

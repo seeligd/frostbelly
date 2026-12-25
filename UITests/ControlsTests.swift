@@ -17,9 +17,22 @@ final class ControlsTests: XCTestCase {
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.7, dy: 0.45)).press(forDuration: 0.7); shot("jumped")
         let mid = CGVector(dx: 0.7, dy: 0.6)
         app.coordinate(withNormalizedOffset: mid).press(forDuration: 0.01, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.7, dy: 0.25)), withVelocity: .fast, thenHoldForDuration: 0); shot("flicked")
+        let map = app.descendants(matching: .any)["map"].firstMatch; XCTAssertTrue(map.exists)
+        XCTAssertGreaterThan(Int((map.value as? String ?? "").prefix { $0.isNumber }) ?? 0, 0, "the map should show progress")
         app.buttons["pause"].tap(); XCTAssertTrue(app.buttons["Resume"].waitForExistence(timeout: 3)); shot("paused")
         app.buttons["howto"].tap(); XCTAssertTrue(app.buttons["letsgo"].waitForExistence(timeout: 3)); app.buttons["letsgo"].tap()
         XCTAssertTrue(app.buttons["Resume"].waitForExistence(timeout: 3))
+    }
+
+    func testDraggingTheTitleLooksAround() {
+        let app = XCUIApplication(); app.launchArguments = ["-seenTutorial", "YES", "-hasLookedAround", "NO", "-course", "lantern-lakes"]; app.launch()
+        XCTAssertTrue(app.staticTexts["lookhint"].waitForExistence(timeout: 20)); shot("look-before")
+        func at(_ x: CGFloat, _ y: CGFloat) -> XCUICoordinate { app.coordinate(withNormalizedOffset: CGVector(dx: x, dy: y)) }
+        at(0.7, 0.2).press(forDuration: 0.05, thenDragTo: at(0.75, 0.9), withVelocity: .slow, thenHoldForDuration: 0.1); shot("look-above")
+        XCTAssertFalse(app.staticTexts["lookhint"].exists)
+        at(0.9, 0.5).press(forDuration: 0.05, thenDragTo: at(0.45, 0.5), withVelocity: .slow, thenHoldForDuration: 0.1); shot("look-round")
+        app.windows.firstMatch.pinch(withScale: 0.4, velocity: -1); shot("look-far")
+        app.buttons["race"].tap(); XCTAssertTrue(app.staticTexts["time"].waitForExistence(timeout: 5)); sleep(20); shot("map")
     }
 
     func testTutorialCanBeReopenedFromTheTitle() {

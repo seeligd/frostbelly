@@ -78,10 +78,41 @@ struct TitleOverlay: View {
     @Binding var settings: Bool
     @Binding var help: Bool
     let loading: Bool, pickCourse: (String) -> Void
+    @AppStorage("hasLookedAround") private var hasLooked = false
+    @State private var looking = false
+    @State private var lookedNow = false
+    @State private var last: (CGSize, Date)?
+    @State private var pinch: CGFloat = 1
+
+    /// Anywhere outside the menus: drag to look around the course, pinch to see more of it.
+    private var lookAround: some View {
+        Color.clear.contentShape(.rect).ignoresSafeArea()
+            .gesture(DragGesture(minimumDistance: 4).onChanged { v in
+                let (from, then) = last ?? (.zero, v.time)
+                game.look(dx: Float(v.translation.width - from.width), dy: Float(v.translation.height - from.height), dt: Float(v.time.timeIntervalSince(then)))
+                last = (v.translation, v.time); looking = true
+            }.onEnded { _ in done() }
+            .simultaneously(with: MagnifyGesture().onChanged { v in game.zoom(by: Float(v.magnification / pinch)); pinch = v.magnification; looking = true }.onEnded { _ in done() }))
+            .accessibilityHidden(true)
+    }
+    private func done() { game.endLook(); last = nil; pinch = 1; looking = false; hasLooked = true; lookedNow = true }
+
     var body: some View {
+        ZStack(alignment: .topTrailing) {
+            lookAround
+            menus.opacity(looking ? 0.12 : 1).animation(.easeInOut(duration: 0.25), value: looking)
+            if !hasLooked, !lookedNow, !looking {
+                Label("Drag to look around, pinch to zoom", systemImage: "hand.draw.fill").font(.subheadline.weight(.semibold)).fixedSize()
+                    .foregroundStyle(.white).padding(.horizontal, 14).padding(.vertical, 9).background(Color.ink.opacity(0.5), in: .capsule)
+                    .padding(18).allowsHitTesting(false).accessibilityIdentifier("lookhint")
+            }
+        }
+    }
+
+    private var menus: some View {
         VStack(alignment: .leading, spacing: 11) {
             Spacer()
-            Headline("Snowbelly Racer", size: 60).foregroundStyle(.white).shadow(color: .ink.opacity(0.55), radius: 16, y: 4)
+            Headline("Snowbelly Racer", size: 60).allowsHitTesting(false).foregroundStyle(.white).shadow(color: .ink.opacity(0.55), radius: 16, y: 4)
             HStack(spacing: 12) {
                 Menu {
                     ForEach(Courses.all, id: \.id) { c in Button("\(c.name) (\(c.level))") { if c.id != game.course.spec.id { pickCourse(c.id) } } }
@@ -102,7 +133,7 @@ struct TitleOverlay: View {
                     }.buttonStyle(.plain).accessibilityAddTraits(game.character == c ? .isSelected : [])
                 }
             }.padding(4).glassEffect(.regular.tint(.ink.opacity(0.55)), in: .capsule)
-            Text(game.character.style).font(.subheadline.weight(.semibold)).wraps().foregroundStyle(.white).shadow(color: .ink.opacity(0.8), radius: 5).id(game.character)
+            Text(game.character.style).font(.subheadline.weight(.semibold)).wraps().allowsHitTesting(false).foregroundStyle(.white).shadow(color: .ink.opacity(0.8), radius: 5).id(game.character)
             HStack(spacing: 12) {
                 PrimaryButton(title: "Race", icon: "flag.checkered") { game.start() }.keyboardShortcut(.defaultAction).accessibilityIdentifier("race")
                 SecondaryButton(title: "How to play", icon: "questionmark.circle.fill") { help = true }.accessibilityIdentifier("howto")
@@ -126,15 +157,13 @@ struct RaceOverlay: View {
                     }
                     EffectBar(hud: game.hud).padding(.leading, 10)
                     Spacer()
+                    RouteMapView(map: game.map, hud: game.hud).padding(.trailing, 8)
                     Button { game.pause() } label: { Image(systemName: "pause.fill").font(.title3).frame(width: 46, height: 46).contentShape(.circle) }
                         .buttonStyle(.plain).glassEffect(.regular.tint(.ink.opacity(0.55)).interactive(), in: .circle).accessibilityLabel("Pause").accessibilityIdentifier("pause")
                 }
                 Spacer()
             }
             VStack {
-                Capsule().fill(.white.opacity(0.28)).frame(width: 240, height: 6)
-                    .overlay(alignment: .leading) { Capsule().fill(.white).frame(width: max(6, 240 * CGFloat(game.hud.progress))) }
-                    .padding(.top, 10).accessibilityLabel("Progress")
                 Spacer()
                 HStack(alignment: .firstTextBaseline, spacing: 4) {
                     Text("\(game.hud.speed)").font(.system(size: 38, weight: .black)).monospacedDigit().fixedSize()
