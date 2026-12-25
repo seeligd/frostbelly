@@ -63,7 +63,7 @@ struct Puppet {
         // The yuzu normally rides on the head. In the toss it stays level and pops up while the capybara flips beneath it.
         out.bones[6] = out.bones[1]
         if show > 0, character == .capybara, let k = Optional(clamp(s.trickProgress, 0, 1)) {
-            out.bones[6] = frame * M4.translate(V3(0, 4 * k * (1 - k) * 1.15, 0)) * M4.pivot(centre, still) * stretch * nod * M4.pivot(V3(0, 0.875, -0.45), M4.rotate(k * 2 * .pi, V3(0, 1, 0)))
+            out.bones[6] = frame * M4.translate(V3(0, 4 * k * (1 - k) * 1.15, 0)) * M4.pivot(centre, still) * stretch * nod * M4.pivot(V3(0, 0.842, -0.48), M4.rotate(k * 2 * .pi, V3(0, 1, 0)))
         }
         for side in [Float(-1), 1] {
             let inside = max(0, s.steer * side), brake: Float = s.braking && !s.airborne ? 1 : 0

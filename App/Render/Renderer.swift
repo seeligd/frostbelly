@@ -28,14 +28,18 @@ final class Renderer {
     let device: MTLDevice, queue: MTLCommandQueue, course: Course
     private struct Mesh { var vertices: MTLBuffer, indices: MTLBuffer, count: Int }
     private struct Pipelines {
-        var sky, mountain, terrain, object, character, ghost, particle, snowfall, objectShadow, characterShadow: MTLRenderPipelineState
+        var sky, mountain, terrain, object, character, fur, ghost, particle, snowfall, objectShadow, characterShadow: MTLRenderPipelineState
         var trail, trailClear, bloomFirst, bloomDown, bloomUp, composite: MTLRenderPipelineState
     }
     private let pipe: Pipelines
     private let depthWrite: MTLDepthStencilState, depthRead: MTLDepthStencilState, depthShadow: MTLDepthStencilState
-    private let pineNear, pineMid, pineFar, rockNear, rockFar, fish, flagA, flagB, startGate, finishGate, mountains, paint, spire: Mesh
+    private let fish, flagA, flagB, startGate, finishGate, mountains, paint, spire: Mesh
     private let structures: Mesh?
-    private let grid: Mesh, characters: [Mesh], powers: [Mesh]
+    /// Three levels of detail for each `Obstacle.Look`, and the shrubs beside the run.
+    private let scenery: [[Mesh]], shrub: Mesh
+    private var shrubs: [[ObjectInstance]] = [], obstacleRows: [[Obstacle]] = []
+    private static let rowSize: Float = 32
+    private let grid: Mesh, characters: [Mesh], pelts: [Mesh?], powers: [Mesh]
     private let heightTexture, bakedTexture, maskTexture, noiseTexture, trailTexture, shadowMap: MTLTexture
 
     private var hdr: MTLTexture?, msaa: MTLTexture?, depth: MTLTexture?, bloom: [MTLTexture] = []
@@ -66,18 +70,22 @@ final class Renderer {
             Mesh(vertices: device.makeBuffer(bytes: m.vertices, length: m.vertices.count * MemoryLayout<MeshVertex>.stride, options: .storageModeShared)!,
                  indices: device.makeBuffer(bytes: m.indices, length: m.indices.count * 4, options: .storageModeShared)!, count: m.indices.count)
         }
-        pineNear = mesh(Models.pine(tiers: 8, points: 11, seed: 21))
-        pineMid = mesh(Models.pine(tiers: 5, points: 6, seed: 22))
-        pineFar = mesh(Models.pine(tiers: 3, points: 3, seed: 23))
-        rockNear = mesh(Models.rock(cell: 0.07)); rockFar = mesh(Models.rock(cell: 0.24))
-        fish = mesh(Models.fish());
-        var built = [MeshData](repeating: MeshData(), count: Character.allCases.count)
+        let used = Set(course.obstacles.map(\.look)), looks = Obstacle.Look.allCases
+        var models = [Scenery.Levels?](repeating: nil, count: looks.count)
+        models.withUnsafeMutableBufferPointer { b in
+            nonisolated(unsafe) let b = b
+            DispatchQueue.concurrentPerform(iterations: b.count) { i in if used.contains(looks[i]) { b[i] = Scenery.levels(looks[i]) } }
+        }
+        scenery = models.map { l in l.map { $0.near.indices.isEmpty ? [] : [mesh($0.near), mesh($0.mid), mesh($0.far)] } ?? [] }
+        shrub = mesh(Scenery.shrub())
+        fish = mesh(Models.fish())
+        var built = [MeshData](repeating: MeshData(), count: Character.allCases.count * 2)
         built.withUnsafeMutableBufferPointer { b in
             nonisolated(unsafe) let b = b
-            DispatchQueue.concurrentPerform(iterations: b.count) { b[$0] = Character(rawValue: $0)!.build() }
+            DispatchQueue.concurrentPerform(iterations: b.count) { i in let who = Character(rawValue: i / 2)!; b[i] = i % 2 == 0 ? who.build() : who.pelt() }
         }
-        characters = built.map(mesh); powers = PowerKind.allCases.map { mesh(Models.power($0)) }
-        mountains = mesh(Models.mountains()); paint = mesh(Models.kickerPaint(course))
+        characters = Character.allCases.map { mesh(built[$0.rawValue * 2]) }; pelts = Character.allCases.map { c in let m = built[c.rawValue * 2 + 1]; return m.indices.isEmpty ? nil : mesh(m) }; powers = PowerKind.allCases.map { mesh(Models.power($0)) }
+        mountains = mesh(Models.mountains(course.spec.landscape)); paint = mesh(Models.kickerPaint(course))
         flagA = mesh(Models.flag(Models.rgb(0.95, 0.22, 0.10))); flagB = mesh(Models.flag(Models.rgb(0.05, 0.45, 0.60)))
         spire = mesh(Models.spire())
         let built3D = Structures.build(course); structures = built3D.indices.isEmpty ? nil : mesh(built3D)
@@ -141,7 +149,7 @@ final class Renderer {
         }
         pipe = Pipelines(
             sky: try main("skyVertex", "skyFragment"), mountain: try main("mountainVertex", "mountainFragment"), terrain: try main("terrainVertex", "terrainFragment"),
-            object: try main("objectVertex", "objectFragment"), character: try main("characterVertex", "characterFragment"), ghost: try main("characterVertex", "ghostFragment"),
+            object: try main("objectVertex", "objectFragment"), character: try main("characterVertex", "characterFragment"), fur: try main("furVertex", "furFragment"), ghost: try main("characterVertex", "ghostFragment"),
             particle: try main("particleVertex", "particleFragment", .premultiplied), snowfall: try main("snowfallVertex", "particleFragment", .premultiplied),
             objectShadow: try pipeline("objectShadowVertex", nil, nil, depth: .depth16Unorm),
             characterShadow: try pipeline("characterShadowVertex", nil, nil, depth: .depth16Unorm),
@@ -185,12 +193,13 @@ final class Renderer {
             }
         }
         for o in course.obstacles {
-            let tree = o.kind == .tree, width = tree ? o.height * 0.21 : o.radius
-            splat(&ao, o.position.x, o.position.z, width * 1.7, 0.75)
+            guard o.look != .hidden else { continue }
+            let tree = o.kind == .tree, bare = o.look == .birch || o.look == .snag, width = tree ? o.height * (bare ? 0.10 : o.look == .spruce ? 0.15 : 0.21) : o.radius, dim: Float = bare ? 0.35 : 0.85
+            splat(&ao, o.position.x, o.position.z, width * 1.7, dim * 0.88)
             var t: Float = 0
             while t < 1 {
                 let c = o.position + V3(flat.x, 0, flat.y) * (o.height * reach * t)
-                splat(&light, c.x, c.z, max(0.6, width * (1 - t) * 1.15), 0.85)
+                splat(&light, c.x, c.z, max(0.6, width * (1 - t) * 1.15), dim)
                 t += 0.1
             }
         }
@@ -265,9 +274,27 @@ final class Renderer {
         put(2, course.center(4), 4); put(3, course.center(course.length), course.length)
         var d: Float = 30, i = 0
         while d < course.length - 10 {
-            for s in [Float(-1), 1] { put(i % 2, course.center(d) + s * (course.halfWidth(d) + 0.8), d) }
+            for l in 0...course.spec.branches.count {
+                guard let lane = course.lane(l, d), l == 0 || course.apart(l, d) > 0.75 else { continue }
+                for s in [Float(-1), 1] {
+                    let x = lane.x + s * (lane.half + 0.8)
+                    if course.outside(x: x, d: d) > 0.5 { put(i % 2, x, d) }       // not where another route crosses
+                }
+            }
+            for r in course.spec.ridges where d > r.start + r.ramp && d < r.end - 4 { for s in [Float(-1), 1] { put(i % 2, course.center(d) + s * (r.half + 0.3), d) } }
             d += 30; i += 1
         }
+        let rows = Int((course.length + Course.startMargin + Course.endMargin) / Self.rowSize) + 1
+        func row(_ z: Float) -> Int { min(rows - 1, max(0, Int((Course.startMargin - z) / Self.rowSize))) }
+        obstacleRows = Array(repeating: [], count: rows); shrubs = Array(repeating: [], count: rows)
+        for o in course.obstacles where o.look != .hidden { obstacleRows[row(o.position.z)].append(o) }
+        for j in 0..<Int32((course.length + 100) / 2.4) { for i in 0..<Int32(90) where Noise.hash(i, j, 101) > 0.86 {
+            let x = -108 + (Float(i) + Noise.hash(i, j, 102)) * 2.4, d = -20 + (Float(j) + Noise.hash(i, j, 103)) * 2.4, away = course.outside(x: x, d: d)
+            guard away > 1.2, away < 26, Noise.value(x / 14, d / 14, 104) > 0.46, course.iciness(x: x, z: -d) < 0.2 else { continue }
+            if let t = course.tunnelPath(d), abs(x - t.x) < 7 { continue }
+            let v = Noise.hash(i, j, 105), size = 0.55 + 0.8 * v
+            shrubs[row(-d)].append(ObjectInstance(positionYaw: V4(x, course.surface(x: x, z: -d).height - 0.05, -d, v * 6.28), scale: V4(size, size, v, 0)))
+        } }
     }
 
     // MARK: Frame allocation
@@ -345,40 +372,39 @@ final class Renderer {
             viewProj: vp, invViewProj: vp.inverse, shadow: (shadows[0], shadows[1]), camera: V4(s.camera, s.time), sun: V4(theme.sun, theme.power),
             racer: V4(s.racerPosition, s.speed), camRight: V4(simd_normalize(simd_cross(s.forward, up)), aspect), camUp: V4(up, course.length),
             field: V4(Course.minX, Course.startMargin, Float(Course.columns), Float(course.rows)), trail: V4(front, 0, 0, 0),
-            sunColor: V4(theme.sunColor, 0), ambient: V4(theme.ambient, 0), horizon: V4(theme.horizon, theme.clouds), glow: V4(theme.glow, 0), zenith: V4(theme.zenith, theme.night))
+            sunColor: V4(theme.sunColor, 0), ambient: V4(theme.ambient, theme.haze), horizon: V4(theme.horizon, theme.clouds), glow: V4(theme.glow, 0), zenith: V4(theme.zenith, theme.night), rock: V4(course.spec.landscape.rock, course.spec.landscape.bare))
         let uniformOffset = upload([uniforms])
         let arena = arenas[arenaIndex]
-        struct Drawn { let mesh: Mesh, uniforms: Int, scarf: Int, scarfCount: Int }
+        struct Drawn { let mesh: Mesh, pelt: Mesh?, uniforms: Int, scarf: Int, scarfCount: Int, layers: Int }
         func prepare(_ r: RacerVisual) -> Drawn {
             let rig = r.character.rig
-            var c = CharacterUniforms(); c.eye = rig.eye; c.eyeSize = rig.eyeSize; c.gaze = rig.gaze; c.ghost = r.ghost
+            var c = CharacterUniforms(); c.eye = rig.eye; c.eyeSize = rig.eyeSize; c.gaze = rig.gaze; c.iris = V4(rig.iris, 0); c.coat = rig.coat; c.ghost = r.ghost
             withUnsafeMutableBytes(of: &c.bones) { b in r.bones.withUnsafeBytes { b.copyMemory(from: $0) } }
-            return Drawn(mesh: characters[r.character.rawValue], uniforms: upload([c]), scarf: r.scarf.isEmpty ? 0 : upload(r.scarf), scarfCount: r.scarf.count)
+            return Drawn(mesh: characters[r.character.rawValue], pelt: pelts[r.character.rawValue], uniforms: upload([c]), scarf: r.scarf.isEmpty ? 0 : upload(r.scarf), scarfCount: r.scarf.count, layers: r.ghost > 0 ? 0 : Int(rig.coat.z))
         }
         let player = prepare(s.player), others = s.others.map(prepare)
 
         // Cull and sort objects into detail levels.
         let frustum = Frustum(vp)
-        var near: [ObjectInstance] = [], mid: [ObjectInstance] = [], far: [ObjectInstance] = [], rocksN: [ObjectInstance] = [], spires: [ObjectInstance] = [], rocksF: [ObjectInstance] = []
-        var cast: [[[ObjectInstance]]] = [[[], []], [[], []]]
-        for o in course.obstacles {
-            let p = o.position, dz = p.z - s.camera.z
-            guard dz < 60, dz > -900 else { continue }
-            let mid3 = p + V3(0, o.height * 0.5, 0), d = simd_distance(mid3, s.camera), tree = o.kind == .tree
-            let inst = ObjectInstance(positionYaw: V4(p, o.yaw), scale: tree ? V4(o.height, o.height, o.variant, 0) : V4(o.radius * 1.12, o.radius * 1.12, o.variant, 0))
-            if d < 200 {
+        var visible = [[[ObjectInstance]]](repeating: [[], [], []], count: scenery.count), spires: [ObjectInstance] = [], bushes: [ObjectInstance] = []
+        var cast = [[[ObjectInstance]]](repeating: [[ObjectInstance]](repeating: [], count: scenery.count), count: 2)
+        let firstRow = max(0, Int((Course.startMargin - s.camera.z - 60) / Self.rowSize)), lastRow = min(obstacleRows.count - 1, Int((Course.startMargin - s.camera.z + 900) / Self.rowSize))
+        if firstRow <= lastRow { for row in firstRow...lastRow { for o in obstacleRows[row] {
+            let p = o.position, mid3 = p + V3(0, o.height * 0.5, 0), d = simd_distance(mid3, s.camera), tree = o.kind == .tree, look = o.look.rawValue
+            let built = o.look == .cabin || o.look == .snowman, size = tree || o.kind == .ice ? o.height : built ? 1 : o.radius * 1.12
+            let inst = ObjectInstance(positionYaw: V4(p, o.yaw), scale: V4(size, size, built ? 0.5 : o.variant, tree || built || o.kind == .ice ? 0 : -1))
+            if d < 200, o.kind != .ice {
                 for c in 0..<2 {
                     let off = mid3 - centers[c], across = off - theme.sun * simd_dot(off, theme.sun)
-                    if o.kind != .ice, simd_length(across) < radii[c] * 1.42 + o.height * 0.5 { cast[c][tree ? 0 : 1].append(inst) }
+                    if simd_length(across) < radii[c] * 1.42 + o.height * 0.5 { cast[c][look].append(inst) }
                 }
             }
-            guard frustum.contains(mid3, radius: o.height * 0.62) else { continue }
+            guard frustum.contains(mid3, radius: max(o.height * 0.62, o.radius * 1.3)) else { continue }
             // Never let something between the camera and the racer fill the screen.
             if p.z > s.racerPosition.z + 0.8, simd_length(SIMD2(p.x - s.camera.x, p.z - s.camera.z)) < (tree ? o.height * 0.24 : o.radius * 1.2) + 1.2 { continue }
-            if tree { if d < 38 { near.append(inst) } else if d < 130 { mid.append(inst) } else { far.append(inst) } }
-            else if o.kind == .ice { spires.append(ObjectInstance(positionYaw: V4(p, o.yaw), scale: V4(o.height, o.height, o.variant, 0))) }
-            else if d < 50 { rocksN.append(inst) } else { rocksF.append(inst) }
-        }
+            if o.kind == .ice { spires.append(inst) } else { visible[look][d < (tree ? 36 : 45) ? 0 : d < 130 ? 1 : 2].append(inst) }
+        } } }
+        for row in max(0, firstRow)..<min(shrubs.count, firstRow + 6) { bushes += shrubs[row].filter { simd_distance($0.positionYaw.xyz, s.camera) < 75 && frustum.contains($0.positionYaw.xyz, radius: 1) } }
         let still = [ObjectInstance(positionYaw: .zero, scale: V4(1, 1, 0.5, 0))]
         var fishes: [ObjectInstance] = []
         for (i, f) in course.fish.enumerated() where !(i < s.collected.count && s.collected[i]) {
@@ -425,6 +451,12 @@ final class Renderer {
             }
         }
 
+        func drawFur(_ e: MTLRenderCommandEncoder, _ r: Drawn) {
+            guard r.layers > 0, let pelt = r.pelt else { return }
+            e.setCullMode(.back); e.setRenderPipelineState(pipe.fur); e.setVertexBuffer(pelt.vertices, offset: 0, index: 1)
+            e.drawIndexedPrimitives(type: .triangle, indexCount: pelt.count, indexType: .uint32, indexBuffer: pelt.indices, indexBufferOffset: 0, instanceCount: r.layers)
+        }
+
         for c in 0..<2 {
             let d = MTLRenderPassDescriptor()
             d.depthAttachment.texture = shadowMap; d.depthAttachment.slice = c; d.depthAttachment.loadAction = .clear; d.depthAttachment.clearDepth = 1; d.depthAttachment.storeAction = .store
@@ -433,7 +465,7 @@ final class Renderer {
                 e.setFrontFacing(.counterClockwise); e.setCullMode(.none)
                 e.setVertexBuffer(arena, offset: uniformOffset, index: 0); var slice = UInt32(c); e.setVertexBytes(&slice, length: 4, index: 3)
                 e.setRenderPipelineState(pipe.objectShadow)
-                objects(e, c == 0 ? pineNear : pineMid, cast[c][0]); objects(e, rockFar, cast[c][1]); objects(e, spire, spires)
+                for (i, m) in scenery.enumerated() where !m.isEmpty { objects(e, m[1], cast[c][i]) }; objects(e, spire, spires)
                 if let structures { objects(e, structures, still) }
                 if c == 0 { for (i, m) in [flagA, flagB, startGate, finishGate].enumerated() { objects(e, m, propLists[i]) }; objects(e, fish, fishes); for (i, m) in powers.enumerated() { objects(e, m, powerLists[i]) } }
                 e.setRenderPipelineState(pipe.characterShadow); drawCharacter(e, player)
@@ -467,19 +499,20 @@ final class Renderer {
             e.setVertexBuffer(arena, offset: uniformOffset, index: 0); e.setFragmentBuffer(arena, offset: uniformOffset, index: 0)
             e.setFragmentTexture(noiseTexture, index: 2); e.setFragmentTexture(trailTexture, index: 3); e.setFragmentTexture(shadowMap, index: 4)
             e.setFrontFacing(.counterClockwise); e.setCullMode(.back); e.setDepthStencilState(depthWrite)
-            e.setRenderPipelineState(pipe.character); e.setFragmentBuffer(arena, offset: player.uniforms, index: 2); drawCharacter(e, player)
+            e.setRenderPipelineState(pipe.character); e.setFragmentBuffer(arena, offset: player.uniforms, index: 2); drawCharacter(e, player); drawFur(e, player)
             for (i, r) in others.enumerated() {
                 e.setCullMode(.back); e.setRenderPipelineState(s.others[i].ghost > 0 ? pipe.ghost : pipe.character)
-                e.setFragmentBuffer(arena, offset: r.uniforms, index: 2); drawCharacter(e, r)
+                e.setFragmentBuffer(arena, offset: r.uniforms, index: 2); drawCharacter(e, r); drawFur(e, r)
             }
             e.setCullMode(.back); e.setRenderPipelineState(pipe.object)
-            objects(e, pineNear, near); objects(e, rockNear, rocksN); objects(e, fish, fishes)
+            for (i, m) in scenery.enumerated() where !m.isEmpty { objects(e, m[0], visible[i][0]) }
+            objects(e, fish, fishes)
             for (i, m) in powers.enumerated() { objects(e, m, powerLists[i]) }
             for (i, m) in [flagA, flagB, startGate, finishGate].enumerated() { objects(e, m, propLists[i]) }
             objects(e, spire, spires)
             if let structures { objects(e, structures, still) }
             objects(e, paint, [ObjectInstance(positionYaw: .zero, scale: V4(1, 1, 0.5, 0))])
-            objects(e, pineMid, mid); objects(e, rockFar, rocksF); objects(e, pineFar, far)
+            for l in 1...2 { for (i, m) in scenery.enumerated() where !m.isEmpty { objects(e, m[l], visible[i][l]) } }; objects(e, shrub, bushes)
 
             e.setCullMode(.none); e.setRenderPipelineState(pipe.terrain)
             e.setVertexBuffer(grid.vertices, offset: 0, index: 1); e.setVertexBuffer(arena, offset: upload(chunks), index: 2); e.setVertexTexture(heightTexture, index: 0)
@@ -496,7 +529,7 @@ final class Renderer {
                 e.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: 4, instanceCount: s.particles.count)
             }
             e.setRenderPipelineState(pipe.snowfall)
-            e.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: 4, instanceCount: 1400)
+            e.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: 4, instanceCount: theme.flakes)
         }
 
         func post(_ target: MTLTexture, _ p: MTLRenderPipelineState, _ inputs: [MTLTexture], _ u: PostUniforms, load: MTLLoadAction = .dontCare) {

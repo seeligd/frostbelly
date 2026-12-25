@@ -6,6 +6,8 @@ public struct Pit: Sendable {
     public var d: Float, length: Float, u: Float, width: Float
     /// Offset and half width of a bridge, if there is one.
     public var bridge: (u: Float, half: Float)?
+    /// Which lane it lies in: 0 is the main run, 1 the first branch.
+    var lane = 0
     public init(d: Float, length: Float, u: Float = 0, width: Float = 0, bridge: (u: Float, half: Float)? = nil) {
         self.d = d; self.length = length; self.u = u; self.width = width; self.bridge = bridge
     }
@@ -32,5 +34,67 @@ public struct Deck: Sendable {
         guard abs(x - p.x) <= half else { return nil }
         let rise = (to.y - from.y) + 1.0 * (1 - 2 * t)
         return (p.y, simd_normalize(SIMD3(0, from.z - to.z, rise)))
+    }
+}
+
+/// Another way down: a second valley that leaves the run and rejoins it, with its own things in it.
+/// Offsets inside a branch are measured from the branch's own centre line.
+public struct Branch: Sendable {
+    public enum Style: Int, Sendable { case easy, fish, fast }
+    public struct Node: Sendable {
+        /// Distance, position across the mountain, and half width.
+        public var d: Float, x: Float, width: Float
+        public init(_ d: Float, x: Float, width: Float) { self.d = d; self.x = x; self.width = width }
+    }
+    /// Shown when a racer picks this way; empty for a simple loop around an island.
+    public var name: String, style: Style
+    public var start: Float, end: Float, join: Float, wall: Float
+    public var path: [Node]
+    public var kickers: [Kicker], ice: [IcePatch], ribbons: [IceRibbon], fish: [FishLine], rocks: [SIMD3<Float>], trees: [SIMD3<Float>]
+    public var powers: [(PowerKind, Float, Float)], pits: [Pit]
+    public init(_ name: String = "", style: Style = .easy, start: Float, end: Float, join: Float = 100, wall: Float = 0.06, path: [Node], kickers: [Kicker] = [], ice: [IcePatch] = [],
+                ribbons: [IceRibbon] = [], fish: [FishLine] = [], rocks: [SIMD3<Float>] = [], trees: [SIMD3<Float>] = [], powers: [(PowerKind, Float, Float)] = [], pits: [Pit] = []) {
+        self.name = name; self.style = style; self.start = start; self.end = end; self.join = join; self.wall = wall; self.path = path
+        self.kickers = kickers; self.ice = ice; self.ribbons = ribbons; self.fish = fish; self.rocks = rocks; self.trees = trees; self.powers = powers; self.pits = pits
+    }
+}
+
+/// Ice that follows the run, covering a fraction of its width.
+public struct IceRibbon: Sendable {
+    public var from: Float, to: Float, cover: Float
+    public init(_ from: Float, _ to: Float, cover: Float = 0.6) { self.from = from; self.to = to; self.cover = cover }
+}
+
+/// A raised path down the middle of the run: a long ramp up, a flat top, and a cliff at the end.
+public struct Ridge: Sendable {
+    public var start: Float, end: Float, half: Float, height: Float, ramp: Float
+    public init(_ start: Float, _ end: Float, half: Float, height: Float, ramp: Float = 48) { self.start = start; self.end = end; self.half = half; self.height = height; self.ramp = ramp }
+    static let shoulder: Float = 7
+    /// 0...1 of the full height.
+    func rise(_ d: Float) -> Float { smoothstep(start, start + ramp, d) * (1 - smoothstep(end, end + 2.5, d)) }
+}
+
+/// A step in the whole mountainside, like a frozen waterfall.
+public struct Drop: Sendable {
+    public var d: Float, height: Float
+    public init(_ d: Float, _ height: Float) { self.d = d; self.height = height }
+}
+
+/// A snowy island in a lake.
+public struct Island: Sendable {
+    public var d: Float, u: Float, radius: Float, height: Float, trees: Int
+    public init(_ d: Float, u: Float, radius: Float, height: Float = 1.8, trees: Int = 3) { self.d = d; self.u = u; self.radius = radius; self.height = height; self.trees = trees }
+}
+
+/// What the mountain is made of. Changes the scenery, never the run itself.
+public struct Landscape: Sendable {
+    /// How common fir, spruce, birch and dead trees are.
+    public var trees = SIMD4<Float>(0.6, 0.3, 0.1, 0)
+    public var rock = SIMD3<Float>(0.24, 0.25, 0.30)
+    /// Bare rock on steep ground (0...1), and how high the crags beside the run stand, in metres.
+    public var bare: Float = 0.6, crags: Float = 6
+    public var peaks: Int32 = 0, peakHeight: Float = 1
+    public init(trees: SIMD4<Float> = SIMD4(0.6, 0.3, 0.1, 0), rock: SIMD3<Float> = SIMD3(0.24, 0.25, 0.30), bare: Float = 0.6, crags: Float = 6, peaks: Int32 = 0, peakHeight: Float = 1) {
+        self.trees = trees; self.rock = rock; self.bare = bare; self.crags = crags; self.peaks = peaks; self.peakHeight = peakHeight
     }
 }

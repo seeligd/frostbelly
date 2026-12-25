@@ -51,6 +51,7 @@ final class Game {
     @ObservationIgnored private var lastTrail: V3?
     @ObservationIgnored private var hudClock: Float = 0
     @ObservationIgnored private var messageClock: Float = 0
+    @ObservationIgnored private var route = 0        // the branch we are on, 0 for the main run
 
     init(course: Course, input: InputController, audio: AudioEngine?) {
         self.course = course; self.input = input; self.audio = audio
@@ -78,7 +79,7 @@ final class Game {
     private func reset() {
         racer = Racer(course: course, handling: character.handling); previous = racer.state
         recording = GhostRun(character: character.rawValue); runClock = 0; puppet = Puppet(); ghostPuppet = Puppet()
-        accumulator = 0; result = nil; message = nil; finishClock = 0
+        accumulator = 0; result = nil; message = nil; finishClock = 0; route = 0
         scene.resetTrail = true; lastTrail = nil; cameraReady = false
         hud = HUD(); shake = 0
     }
@@ -287,7 +288,8 @@ final class Game {
     private func rehearse() {
         guard phase == .racing, let n = rehearsal, Int(runClock / 0.9) > n else { return }
         let tricks = Character.allCases.map { "\($0.signature)!" } + [Flick.up, .down, .left, .right].map { "\(character.name(of: $0))!" }
-        let all = (tricks + ["Speed boost!", "Super jump!", "Fish magnet!", "12x combo!", "Finish!"]).flatMap { ["Oof!", $0] }
+        let routes = Courses.all.flatMap { $0.branches.map(\.name) }.filter { !$0.isEmpty }
+        let all = (routes + tricks + ["Speed boost!", "Super jump!", "Fish magnet!", "12x combo!", "Finish!"]).flatMap { ["Oof!", $0] }
         say(all[n % all.count]); rehearsal = n + 1
     }
     #endif
@@ -302,5 +304,13 @@ final class Game {
                       canPaddle: !s.airborne && s.speed < Racer.paddleLimit * 0.92,
                       boost: (s.boost * 5).rounded() / 5, superJump: (s.superJump * 5).rounded() / 5, magnet: (s.magnet * 5).rounded() / 5)
         if new != hud { hud = new }
+        // Name a side route once clearly on it, without talking over a trick or pickup.
+        let lane = course.nearestLane(x: s.position.x, d: s.distance), main = course.lane(0, s.distance)
+        if lane.index == 0 { route = 0 }
+        else if lane.index != route, message == nil, phase == .racing, let main, abs(s.position.x - main.x) > main.half {
+            route = lane.index
+            let name = course.spec.branches[lane.index - 1].name
+            if !name.isEmpty { say(name) }
+        }
     }
 }

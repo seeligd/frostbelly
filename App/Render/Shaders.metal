@@ -37,7 +37,7 @@ static float3 fogColor(float3 dir, constant FrameUniforms &u) {
 
 static float3 applyFog(float3 c, float3 world, constant FrameUniforms &u) {
     float3 d = world - u.camera.xyz; float dist = length(d);
-    float f = 1.0 - exp(-pow(dist / 620.0, 1.35));
+    float f = 1.0 - exp(-pow(dist / u.ambient.w, 1.35));
     return mix(c, fogColor(d / max(dist, 1e-3), u), f);
 }
 
@@ -100,9 +100,9 @@ fragment float4 mountainFragment(MountainOut in [[stage_in]], constant FrameUnif
     N = normalize(N + float3(f.r - 0.5, 0, f.g - 0.5) * 0.9 + float3(n.r - 0.5, 0, n.g - 0.5) * 0.6);
     float lit = smoothstep(-0.05, 0.55, dot(N, sun));
     float rock = smoothstep(0.66, 0.50, N.y + (f.b - 0.5) * 0.5 + (n.b - 0.5) * 0.3);
-    float3 albedo = mix(float3(0.92, 0.94, 1.0), float3(0.20, 0.21, 0.27), rock);
+    float3 albedo = mix(float3(0.92, 0.94, 1.0), mix(float3(0.20, 0.21, 0.27), u.rock.rgb, 0.6) * (0.75 + 0.5 * noise.sample(linearRepeat, float2(in.local.y * 0.006, 0.3)).b), rock);
     float3 c = albedo * (u.sunColor.rgb * u.sun.w * 0.80 * lit + u.ambient.rgb * 1.15);
-    float fog = 0.36 + 0.22 * smoothstep(1100, 2200, length(in.local.xz)) + 0.42 * smoothstep(40, -230, in.local.y);
+    float fog = 0.36 + 0.22 * smoothstep(1100, 2200, length(in.local.xz)) + 0.42 * smoothstep(40, -230, in.local.y) + smoothstep(1080, 960, length(in.local.xz));
     return float4(mix(c, fogColor(dir, u), saturate(fog)), 1);
 }
 
@@ -264,6 +264,19 @@ fragment float4 terrainFragment(TerrainOut in [[stage_in]], constant FrameUnifor
         surface += direct * 5.0 * pow(saturate(dot(N, H)), 380.0);
         color = mix(snow, surface, ice * (0.90 - 0.3 * smoothstep(0.55, 0.75, n2.b)));
     }
+    // Steep ground sheds its snow and shows layered rock.
+    float steep = 1 - sqrt(max(0.05, 1 - b.x * b.x - b.y * b.y));
+    float bare = smoothstep(0.17, 0.27, steep + (n1.b - 0.5) * 0.16 + (n2.b - 0.5) * 0.07 * (1 - smoothstep(60, 200, dist))) * u.rock.w * smoothstep(0.5, 1.0, powder) * (1 - ice);
+    if (bare > 0.002) {
+        float2 side = float2(world.x + world.z, world.y);
+        float4 g = noise.sample(linearRepeat, side * float2(0.05, 0.11)), f = noise.sample(linearRepeat, side * float2(0.23, 0.31));
+        float bands = noise.sample(linearRepeat, float2(world.x * 0.006 + world.z * 0.004, world.y * 0.13 + g.b * 0.12)).b;
+        float3 Nr = normalize(N + float3(g.r - 0.5, (f.b - 0.5) * 0.6, g.g - 0.5) * 1.1 + float3(f.r - 0.5, 0, f.g - 0.5) * 0.7);
+        float3 albedo = u.rock.rgb * (0.55 + 0.9 * bands) * (0.80 + 0.5 * f.b);
+        albedo = mix(albedo, float3(0.92, 0.95, 1.0), smoothstep(0.80, 0.92, Nr.y + (f.b - 0.5) * 0.3));       // ledges hold snow
+        float3 stone = albedo * (direct * saturate(dot(Nr, sun) * 0.9 + 0.1) + ambient);
+        color = mix(color, stone, bare);
+    }
     return float4(applyFog(color, world, u), 1);
 }
 
@@ -310,17 +323,27 @@ fragment float4 objectFragment(ObjectOut in [[stage_in]], constant FrameUniforms
     float3 N = normalize(in.normal);
     float shadow = sunShadow(shadowMap, u, in.world + N * 0.12, 1.0);
     float3 albedo = in.color.rgb * (0.82 + 0.36 * in.variant);
+    if (in.glow < 0.0) albedo *= u.rock.rgb * 2.0;       // rocks match the cliffs of their course
     if (in.glow > 0.0 && in.glow < 1.0) {        // a fish: crisp eye
-        float e = distance(in.local.yz, float2(0.05, -0.32)), aa = fwidth(e) + 0.002;
-        albedo = mix(float3(0.95), albedo, smoothstep(0.056 - aa, 0.056 + aa, e));
-        albedo = mix(float3(0.02, 0.02, 0.04), albedo, smoothstep(0.035 - aa, 0.035 + aa, e));
+        float2 q = in.local.zy; float e = distance(q, float2(-0.415, 0.040)), aa = fwidth(e) + 0.001, near = 1 - smoothstep(0.004, 0.02, fwidth(q.x) + fwidth(q.y));
+        // Rows of overlapping scales behind the gill cover, rays in the fins, and spots along the back.
+        float2 g = q * float2(34, 40); g.x += 0.5 * fmod(floor(abs(g.y)), 2.0); float2 k = fract(g) - float2(0.9, 0.5);
+        float onBody = smoothstep(-0.29, -0.26, q.x) * (1 - smoothstep(0.36, 0.42, q.x)) * (1 - smoothstep(0.13, 0.15, abs(q.y)));
+        albedo *= 1 - near * onBody * 0.38 * smoothstep(0.55, 0.95, length(k));
+        albedo *= 1 - near * (1 - onBody) * step(0.36, q.x) * 0.25 * (0.5 + 0.5 * sin(atan2(q.y, q.x - 0.30) * 60));
+        albedo *= 1 - 0.65 * smoothstep(0.012, 0.006, abs(length((q - float2(-0.40, 0.0)) * float2(1, 0.85)) - 0.135)) * step(-0.36, q.x);       // gill cover
+        float2 sp = q * 15, cell = floor(sp); float2 at = float2(hash21(cell), hash21(cell + 9)) * 0.5 + 0.25;
+        albedo *= 1 - 0.75 * onBody * smoothstep(0.02, 0.06, q.y) * (1 - smoothstep(0.13, 0.19, distance(fract(sp), at))) * step(0.35, hash21(cell + 3));
+        albedo = mix(float3(0.80, 0.55, 0.16), albedo, smoothstep(0.029 - aa, 0.029 + aa, e));
+        albedo = mix(float3(0.01, 0.01, 0.015), albedo, smoothstep(0.018 - aa, 0.018 + aa, e));
     }
     // color.a says how readily snow settles on this surface.
     float n = noise.sample(linearRepeat, in.world.xz * 0.21 + in.world.y * 0.13).b;
     float cover = smoothstep(0.56, 0.72, N.y * 0.60 + n * 0.42) * in.color.a;
     albedo = mix(albedo, float3(0.92, 0.95, 1.0), cover);
     float3 c = shadeObject(albedo, N, in.world, in.gloss * (1 - cover), shadow, mix(0.25, 0.4, cover), 0.5, u);
-    c += albedo * in.glow * (0.55 + 0.25 * sin(u.camera.w * 4 + in.world.z));
+    if (in.gloss > 0.98) c += in.color.rgb * mix(0.9, 2.2, u.zenith.w);       // lamplight
+    c += albedo * max(in.glow, 0.0) * (0.55 + 0.25 * sin(u.camera.w * 4 + in.world.z));
     return float4(applyFog(c, in.world, u), 1);
 }
 
@@ -345,9 +368,12 @@ vertex float4 characterShadowVertex(const device MeshVertex *verts [[buffer(1)]]
                                     constant FrameUniforms &u [[buffer(0)]], constant uint &slice [[buffer(3)]], uint vid [[vertex_id]]) {
     float3 n; return u.shadow[slice] * skin(verts[vid], c, n);
 }
-static float3 shadeCharacter(CharacterOut in, constant FrameUniforms &u, constant CharacterUniforms &c, depth2d_array<float> shadowMap) {
+static float3 shadeCharacter(CharacterOut in, constant FrameUniforms &u, constant CharacterUniforms &c, depth2d_array<float> shadowMap, texture2d<float> noise) {
     float3 N = normalize(in.normal);
     if (dot(N, u.camera.xyz - in.world) < 0) N = -N;     // the scarf ribbon is two-sided
+    // Pores, barbs and wrinkles too fine to sculpt.
+    float2 g = noise.sample(linearRepeat, in.local.zy * 2.6 + in.local.x * 1.1).rg - 0.5, f = noise.sample(linearRepeat, in.local.xz * 5.2 + in.local.y * 1.7).rg - 0.5;
+    N = normalize(N + (float3(g.x, g.y, f.y) + float3(f.x, 0, 0)) * c.coat.w * 1.6);
     float shadow = sunShadow(shadowMap, u, in.world + N * 0.06, 1.0);
     float3 albedo = in.color.rgb;
     float gloss = in.gloss;
@@ -355,28 +381,54 @@ static float3 shadeCharacter(CharacterOut in, constant FrameUniforms &u, constan
     float3 v = (q - c.eye.xyz) / c.eyeSize.xyz; float reach = length(v);
     if (reach < 1.25 && in.bone < 1.5) {        // eyes, drawn per pixel so they stay crisp
         float3 d = v / reach, gaze = normalize(c.gaze.xyz); float aa = fwidth(reach) + fwidth(d.y) + 0.02;
-        float pupil = distance(d, gaze), glint = distance(d, normalize(gaze + float3(0.22, 0.36, 0)));
-        float3 eye = mix(float3(0.02, 0.02, 0.035), float3(0.95), smoothstep(c.eye.w - aa, c.eye.w + aa, pupil));
-        eye = mix(float3(1.6), eye, smoothstep(0.19 - aa, 0.19 + aa, glint));
-        float inside = 1 - smoothstep(1.10 - aa, 1.10 + aa, reach);
+        float pupil = distance(d, gaze), glint = distance(d, normalize(gaze + float3(0.10, 0.42, 0.10)));
+        // Dark iris, darker pupil, darkest at the rim, with one small highlight.
+        float3 eye = mix(float3(0.006), c.iris.rgb * (1.0 - 0.55 * smoothstep(0.7, 1.2, pupil)), smoothstep(c.eye.w - aa, c.eye.w + aa, pupil));
+        eye = mix(float3(1.3), eye, smoothstep(0.15 - aa, 0.15 + aa, glint));
+        albedo = mix(albedo, float3(0.85, 0.82, 0.78), c.eyeSize.w * (1 - smoothstep(1.20 - aa, 1.20 + aa, reach)));
+        float inside = 1 - smoothstep(1.08 - aa, 1.08 + aa, reach);
         albedo = mix(albedo, eye, inside); gloss = mix(gloss, 0.85, inside);
     }
-    float3 col = shadeObject(albedo, N, in.world, gloss, shadow, 0.3, 1.1, u);
+    float3 col = shadeObject(albedo, N, in.world, gloss, shadow, 0.22, 0.65, u);
     return col;
 }
 
 fragment float4 characterFragment(CharacterOut in [[stage_in]], constant FrameUniforms &u [[buffer(0)]],
-                                  constant CharacterUniforms &c [[buffer(2)]], depth2d_array<float> shadowMap [[texture(4)]]) {
-    float3 col = shadeCharacter(in, u, c, shadowMap);
+                                  constant CharacterUniforms &c [[buffer(2)]], texture2d<float> noise [[texture(2)]], depth2d_array<float> shadowMap [[texture(4)]]) {
+    in.color.rgb *= 1 - 0.35 * step(0.05, in.color.a) * step(0.02, c.coat.x);      // shade between the roots of long fur
+    float3 col = shadeCharacter(in, u, c, shadowMap, noise);
     return float4(applyFog(mix(col, c.tint.rgb, c.tint.a), in.world, u), 1);
+}
+
+/// Fur and feathers: the skin is drawn again in thin layers, each keeping only the hairs that reach it.
+vertex CharacterOut furVertex(const device MeshVertex *verts [[buffer(1)]], constant CharacterUniforms &c [[buffer(2)]],
+                              constant FrameUniforms &u [[buffer(0)]], uint vid [[vertex_id]], uint layer [[instance_id]]) {
+    MeshVertex v = verts[vid]; float t = (layer + 1) / c.coat.z, amount = v.color.a / 255.0, len = c.coat.x * amount;
+    float3 local = float3(v.position), up = float3(v.normal), lie = float3(0, -0.25, 1);       // hair lies back towards the tail
+    lie -= up * dot(lie, up);
+    v.position = packed_float3(local + (up * t * 0.8 + lie * t * t * 0.9) * len);
+    float3 n; float4 w = skin(v, c, n);
+    return { u.viewProj * w, w.xyz, n, float4(float3(v.color.rgb) / 255.0, t), amount, local, 9 };
+}
+static float hash31(float3 p) { p = fract(p * 0.1031); p += dot(p, p.zyx + 31.32); return fract((p.x + p.y) * p.z); }
+fragment float4 furFragment(CharacterOut in [[stage_in]], constant FrameUniforms &u [[buffer(0)]],
+                            constant CharacterUniforms &c [[buffer(2)]], texture2d<float> noise [[texture(2)]], depth2d_array<float> shadowMap [[texture(4)]]) {
+    if (in.gloss < 0.06) discard_fragment();
+    float t = in.color.a; float3 q = in.local * c.coat.y, cell = floor(q);
+    float reach = 0.25 + 0.75 * hash31(cell);
+    if (t > reach || length(fract(q) - 0.5) > 0.80 * (1 - t / reach) + 0.22) discard_fragment();
+    float r = hash31(cell + 17.0), r2 = hash31(cell + 41.0);
+    in.normal = normalize(in.normal) + (float3(r, 0.5, r2) - 0.5) * min(0.7, c.coat.x * 28);
+    in.color.rgb *= mix(float3(1), float3(mix(0.62, 1.28, t) * (0.82 + 0.36 * r2)), min(1.0, c.coat.x * 45)); in.gloss = 0.04;
+    return float4(applyFog(shadeCharacter(in, u, c, shadowMap, noise), in.world, u), 1);
 }
 
 struct GhostOut { float4 color [[color(0)]]; uint mask [[sample_mask]]; };
 
 /// Fills only some of each pixel's samples, which resolves to even transparency without any sorting.
 fragment GhostOut ghostFragment(CharacterOut in [[stage_in]], constant FrameUniforms &u [[buffer(0)]],
-                                constant CharacterUniforms &c [[buffer(2)]], depth2d_array<float> shadowMap [[texture(4)]]) {
-    float3 col = shadeCharacter(in, u, c, shadowMap), V = normalize(u.camera.xyz - in.world);
+                                constant CharacterUniforms &c [[buffer(2)]], texture2d<float> noise [[texture(2)]], depth2d_array<float> shadowMap [[texture(4)]]) {
+    float3 col = shadeCharacter(in, u, c, shadowMap, noise), V = normalize(u.camera.xyz - in.world);
     float rim = pow(1 - abs(dot(normalize(in.normal), V)), 2.0);
     // Deep blue glass: anything paler disappears against the snow.
     float light = 0.35 + 0.65 * u.horizon.b;

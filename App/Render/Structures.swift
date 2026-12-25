@@ -12,6 +12,7 @@ enum Structures {
         for p in course.spec.pits where p.bridge == nil { warn(course, p, &m) }
         for a in course.spec.arches { arch(course, a, &m) }
         if let t = course.spec.tunnel { tube(course, t, &m) }
+        for f in course.forks { sign(course, f.branch, V3(f.x, course.surface(x: f.x, z: -f.d).height, -f.d), &m) }
         return m
     }
 
@@ -52,6 +53,25 @@ enum Structures {
 
     private static func post(_ m: inout MeshData, _ p: V3) {
         for k in 0..<4 { beam(&m, p + V3(0, Float(k) * 0.55 - 0.3, 0), p + V3(0, Float(k + 1) * 0.55 - 0.3, 0), half: 0.13, thick: 0.26, k % 2 == 0 ? V4(0.92, 0.20, 0.13, 0) : V4(0.95, 0.92, 0.86, 0)) }
+    }
+
+    /// Colours for each kind of route: green is easy, gold has the fish, red is fast.
+    static func color(_ s: Branch.Style) -> V3 { switch s { case .easy: V3(0.10, 0.62, 0.30); case .fish: V3(1.0, 0.62, 0.06); case .fast: V3(0.92, 0.12, 0.10) } }
+
+    /// A tall post with an arrow each way, standing where a route leaves the run.
+    private static func sign(_ course: Course, _ branch: Int, _ foot: V3, _ m: inout MeshData) {
+        let b = course.spec.branches[branch], side: Float = course.lane(branch + 1, -foot.z)!.x > course.center(-foot.z) ? 1 : -1
+        beam(&m, foot - V3(0, 0.6, 0), foot + V3(0, 4.3, 0), half: 0.12, thick: 0.24, V4(0.30, 0.16, 0.08, 0.6))
+        for (dir, y, c) in [(side, Float(3.9), color(b.style)), (-side, 2.7, color(.easy))] {
+            let at = foot + V3(0, y, 0.2), v = V4(c, 0), rim = V4(0.96, 0.94, 0.90, 0)
+            for (grow, z, paint) in [(Float(0.10), Float(0), rim), (0, 0.05, v)] {       // cream border behind, colour in front
+                let a = V3(-0.5 * dir, 0, z), h = 0.42 + grow, e = 1.5 * dir, g = grow * dir, n = V3(0, 0, 1)
+                quad(&m, [at + a + V3(-g, -h, 0), at + V3(e, -h, z), at + V3(e, h, z), at + a + V3(-g, h, 0)], [n, n, n, n], [paint, paint, paint, paint], gloss: 60)
+                let p = at + V3(e, -h - 0.22, z), q = at + V3(e + 0.75 * dir + g, 0, z), r = at + V3(e, h + 0.22, z)
+                if dir > 0 { m.triangle(p, q, r, paint, paint, paint) } else { m.triangle(q, p, r, paint, paint, paint) }
+            }
+            beam(&m, at + V3(-0.6 * dir, 0.52, -0.05), at + V3(1.5 * dir, 0.52, -0.05), half: 0.13, thick: 0.10, V4(0.94, 0.96, 1, 0))
+        }
     }
 
     /// Striped posts and a rope uphill of an open pit, which is otherwise hidden by the slope.

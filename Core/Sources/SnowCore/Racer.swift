@@ -123,8 +123,8 @@ public struct Racer: Sendable {
     public mutating func respawn() {
         // Never put anyone back over a pit.
         var d = state.distance
-        for p in course.spec.pits where d > p.d - 12 && d < p.end + 6 { d = p.end + 6 }
-        let z = -d, x = course.center(d), s = course.surface(x: x, z: z)
+        for p in course.pits where d > p.d - 12 && d < p.end + 6 { d = p.end + 6 }
+        let z = -d, x = course.nearestLane(x: state.position.x, d: d).x, s = course.surface(x: x, z: z)
         state.position = SIMD3(x, s.height, z); state.normal = s.normal
         state.velocity = .zero; state.heading = 0; state.airborne = false; state.stun = 0
         state.charge = 0; state.charging = false
@@ -402,24 +402,30 @@ extension Racer {
 /// Drives the title-screen demo and proves in tests that courses can be finished.
 public struct Autopilot: Sendable {
     public var takesTunnel = false
-    public init(takesTunnel: Bool = false) { self.takesTunnel = takesTunnel }
+    /// The kind of branch to follow where there is one, and how far to one side of the middle to ride.
+    public var route: Branch.Style?, offset: Float = 0
+    public init(takesTunnel: Bool = false, route: Branch.Style? = nil, offset: Float = 0) { self.takesTunnel = takesTunnel; self.route = route; self.offset = offset }
+    private func lane(_ d: Float, _ course: Course) -> Int {
+        course.spec.branches.firstIndex { $0.style == route && d > $0.start && d < $0.end - 1 }.map { $0 + 1 } ?? 0
+    }
     public func input(for s: RacerState, on course: Course, collected: [Bool]) -> RacerInput {
         let look = max(9, s.speed * 0.85), d = s.distance + look
-        var target = course.center(d)
+        let ahead = lane(d, course)
+        var target = course.lane(ahead, d)!.x + offset
         var best = Float.infinity
         for off in stride(from: Float(8), through: look + 8, by: 8) {
             course.forFish(nearZ: s.position.z - off) { i, f in
                 let ahead = s.position.z - f.z
-                if !collected[i], ahead > 5, ahead < best, abs(f.x - s.position.x) < ahead * 0.7 { best = ahead; target = f.x }
+                if offset == 0, !collected[i], ahead > 5, ahead < best, abs(f.x - s.position.x) < ahead * 0.7, course.spec.branches.isEmpty || course.nearestLane(x: f.x, d: -f.z).index == lane(-f.z, course) { best = ahead; target = f.x }
             }
         }
         var reach = min(best, look)
         if takesTunnel, let t = course.spec.tunnel, s.distance > t.start - 60, let p = course.tunnelPath(max(d, t.start + 1)) { target = p.x; reach = max(look, t.start + 1 - s.distance) }
         // Pits come first: line up with the bridge, or pass on the roomier side.
-        if let p = course.spec.pits.first(where: { s.distance < $0.end + 2 && s.distance > $0.d - 75 }) {
+        if let p = course.pits.first(where: { $0.lane == lane($0.d, course) && s.distance < $0.end + 2 && s.distance > $0.d - 75 }) {
             let along = clamp(d, p.d - 2, p.end + 2)
-            let u = p.bridge?.u ?? (p.u > 0 ? -1 : 1) * (course.halfWidth(p.d) * 0.5 + max(0, p.width / 2 - abs(p.u)) * 0.5)
-            target = course.center(along) + u; reach = max(4, along - s.distance)
+            let u = p.bridge?.u ?? (p.u > 0 ? -1 : 1) * (course.lane(p.lane, p.d)!.half * 0.5 + max(0, p.width / 2 - abs(p.u)) * 0.5)
+            target = course.lane(p.lane, along)!.x + u; reach = max(4, along - s.distance)
         }
         var steerTo = atan2(target - s.position.x, reach)
         for off in stride(from: Float(0), through: look + 8, by: 8) {

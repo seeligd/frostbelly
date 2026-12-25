@@ -11,11 +11,13 @@
 		11B026451DD9102E4C161C74 /* Puppet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 75C8E9759343C844274E060C /* Puppet.swift */; };
 		133D3C730F486820BA095154 /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 145890510BEF63BDE08559F9 /* Theme.swift */; };
 		1E5F3C1D8EEE76F64082ACD8 /* Shaders.metal in Sources */ = {isa = PBXBuildFile; fileRef = 202AA13FE7EA853DFDB48D16 /* Shaders.metal */; };
+		23FF5DE34520A4F71744BA50 /* Animals.swift in Sources */ = {isa = PBXBuildFile; fileRef = AFF2047834EEF5BDDDAD8392 /* Animals.swift */; };
 		24E9302D66939A8A7597D352 /* MathHelpers.swift in Sources */ = {isa = PBXBuildFile; fileRef = CBFF11948C8E0827131DF680 /* MathHelpers.swift */; };
 		31B6BB1CD1F1C0C6E741C299 /* SnowCore in Frameworks */ = {isa = PBXBuildFile; productRef = E48D97D0553BB83FDC82DB14 /* SnowCore */; };
 		3A44EDA6532C39461AAE9A4B /* Capture.swift in Sources */ = {isa = PBXBuildFile; fileRef = 21C4640793BA8E9CD60F863F /* Capture.swift */; };
 		53DF62141B52BB08FC050F3C /* Audio.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6CBAF6EFDE86008DB9BFEB56 /* Audio.swift */; };
 		54A80DBA86F37C5108611D60 /* GameView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2DBCDCF4BF93794D34506655 /* GameView.swift */; };
+		61FC8FA91A306D5899F28733 /* Scenery.swift in Sources */ = {isa = PBXBuildFile; fileRef = 61D4E6A8A2DAB555DA1AA567 /* Scenery.swift */; };
 		73B510F13515C72BDA6ACF52 /* Game.swift in Sources */ = {isa = PBXBuildFile; fileRef = 879C2991BFBAE720C8ED2D1F /* Game.swift */; };
 		83F36A6FE6644921C87E5A70 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 2A408F5906393D946C0FB467 /* Assets.xcassets */; };
 		9987BDB70F56E4B79A2FB0B0 /* ControlsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1881DD15570193B842CDB5DB /* ControlsTests.swift */; };
@@ -54,11 +56,13 @@
 		483CE6674DB0942A55C7F06F /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		532795582D246B72DBA96C1E /* Snowbelly.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = Snowbelly.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		619B09C1EE177BD884C22468 /* ShaderTypes.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = ShaderTypes.h; sourceTree = "<group>"; };
+		61D4E6A8A2DAB555DA1AA567 /* Scenery.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Scenery.swift; sourceTree = "<group>"; };
 		693EB3E36F360523166C7F75 /* Structures.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Structures.swift; sourceTree = "<group>"; };
 		6CBAF6EFDE86008DB9BFEB56 /* Audio.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Audio.swift; sourceTree = "<group>"; };
 		75C8E9759343C844274E060C /* Puppet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Puppet.swift; sourceTree = "<group>"; };
 		879C2991BFBAE720C8ED2D1F /* Game.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Game.swift; sourceTree = "<group>"; };
 		9C31B464B70571CF130C2527 /* Core */ = {isa = PBXFileReference; lastKnownFileType = folder; name = Core; path = Core; sourceTree = SOURCE_ROOT; };
+		AFF2047834EEF5BDDDAD8392 /* Animals.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Animals.swift; sourceTree = "<group>"; };
 		B46179C75C8AA8A7A4B54E66 /* Characters.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Characters.swift; sourceTree = "<group>"; };
 		B705A4C5CDE5DC705D1AB119 /* Models.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Models.swift; sourceTree = "<group>"; };
 		CBFF11948C8E0827131DF680 /* MathHelpers.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MathHelpers.swift; sourceTree = "<group>"; };
@@ -123,10 +127,12 @@
 		9939FAEFA31E47F1D399DE44 /* Render */ = {
 			isa = PBXGroup;
 			children = (
+				AFF2047834EEF5BDDDAD8392 /* Animals.swift */,
 				B46179C75C8AA8A7A4B54E66 /* Characters.swift */,
 				CBFF11948C8E0827131DF680 /* MathHelpers.swift */,
 				B705A4C5CDE5DC705D1AB119 /* Models.swift */,
 				F02A85D582C114A10BA0AC02 /* Renderer.swift */,
+				61D4E6A8A2DAB555DA1AA567 /* Scenery.swift */,
 				202AA13FE7EA853DFDB48D16 /* Shaders.metal */,
 				619B09C1EE177BD884C22468 /* ShaderTypes.h */,
 				693EB3E36F360523166C7F75 /* Structures.swift */,
@@ -252,6 +258,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				23FF5DE34520A4F71744BA50 /* Animals.swift in Sources */,
 				53DF62141B52BB08FC050F3C /* Audio.swift in Sources */,
 				3A44EDA6532C39461AAE9A4B /* Capture.swift in Sources */,
 				EECAB4E4F930401DB2F07241 /* Characters.swift in Sources */,
@@ -265,6 +272,7 @@
 				A104246B468463D3A55B038C /* Models.swift in Sources */,
 				11B026451DD9102E4C161C74 /* Puppet.swift in Sources */,
 				07777EA4045DA676734C2BB4 /* Renderer.swift in Sources */,
+				61FC8FA91A306D5899F28733 /* Scenery.swift in Sources */,
 				1E5F3C1D8EEE76F64082ACD8 /* Shaders.metal in Sources */,
 				C0F268838DA77BF25C63ED12 /* SnowbellyApp.swift in Sources */,
 				BA39FD47C0BA7AA5A622CFC1 /* Structures.swift in Sources */,
@@ -397,7 +405,7 @@
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				CODE_SIGN_STYLE = Automatic;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 7;
+				CURRENT_PROJECT_VERSION = 8;
 				DEAD_CODE_STRIPPING = YES;
 				DEBUG_INFORMATION_FORMAT = dwarf;
 				DEVELOPMENT_TEAM = VPJ67Y6LD9;
@@ -419,7 +427,7 @@
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 27.0;
 				MACOSX_DEPLOYMENT_TARGET = 27.0;
-				MARKETING_VERSION = 0.4.2;
+				MARKETING_VERSION = 0.5.0;
 				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
 				MTL_FAST_MATH = YES;
 				ONLY_ACTIVE_ARCH = YES;
@@ -482,7 +490,7 @@
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				CODE_SIGN_STYLE = Automatic;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 7;
+				CURRENT_PROJECT_VERSION = 8;
 				DEAD_CODE_STRIPPING = YES;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
 				DEVELOPMENT_TEAM = VPJ67Y6LD9;
@@ -498,7 +506,7 @@
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 27.0;
 				MACOSX_DEPLOYMENT_TARGET = 27.0;
-				MARKETING_VERSION = 0.4.2;
+				MARKETING_VERSION = 0.5.0;
 				MTL_ENABLE_DEBUG_INFO = NO;
 				MTL_FAST_MATH = YES;
 				PRODUCT_NAME = "$(TARGET_NAME)";

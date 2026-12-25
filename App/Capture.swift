@@ -21,7 +21,7 @@ enum Capture {
 
     @MainActor private static func run(_ times: [Float], _ w: Int, _ h: Int, title: Bool) throws {
         let args = CommandLine.arguments, clock = ContinuousClock(), begin = clock.now
-        let course = Course(spec: Courses.all[args.firstIndex(of: "--course").flatMap { Int(args[$0 + 1]) } ?? 1]); print("course", clock.now - begin)
+        let course = Course(spec: args.firstIndex(of: "--course").flatMap { Courses.named(args[$0 + 1]) } ?? Courses.firstLight); print("course", clock.now - begin)
         let renderer = try Renderer(device: MTLCreateSystemDefaultDevice()!, course: course); print("loaded", clock.now - begin)
         renderer.dynamicResolution = false
         let game = Game(course: course, input: InputController(), audio: nil)
@@ -30,7 +30,14 @@ enum Capture {
         if CommandLine.arguments.contains("--icon") {
             game.cameraOverride = { s in
                 let f = RacerState.direction(s.heading), r = V3(cos(s.heading), 0, sin(s.heading)), eye = s.position + f * 2.35 + r * 1.35 + V3(0, 0.50, 0)
-                return (eye, simd_normalize(s.position + f * 0.10 - r * 0.04 + V3(0, 0.52, 0) - eye), 0.56)
+                return (eye, simd_normalize(s.position + f * 0.29 - r * 0.02 + V3(0, 0.40, 0) - eye), 0.46)
+            }
+        }
+        // A close look at the racer: 0 is from the front, 180 from behind.
+        if let k = args.firstIndex(of: "--portrait"), let degrees = Float(args[k + 1]) {
+            game.cameraOverride = { s in
+                let a = s.heading + degrees * .pi / 180, eye = s.position + V3(sin(a), 0, -cos(a)) * 2.1 + V3(0, 0.95, 0)
+                return (eye, simd_normalize(s.position + V3(0, 0.40, 0) - eye), 0.62)
             }
         }
         if let k = args.firstIndex(of: "--power"), let n = Int(args[k + 1]) {
@@ -62,6 +69,7 @@ enum Capture {
                 return i
             }
         }
+        if let k = args.firstIndex(of: "--route"), let style = [Branch.Style.easy, .fish, .fast].first(where: { "\($0)" == args[k + 1] }) { let pilot = Autopilot(route: style); game.script = { s in pilot.input(for: s, on: course, collected: [Bool](repeating: false, count: course.fish.count)) } }
         // Look down the run from above a given distance.
         if let k = args.firstIndex(of: "--look"), let d = Float(args[k + 1]) {
             let eye = V3(course.center(d), course.surface(x: course.center(d), z: -d).height + 7, -d), at = V3(course.center(d + 26), course.surface(x: course.center(d + 26), z: -d - 26).height, -d - 26)

@@ -10,7 +10,20 @@ final class SnowCoreTests: XCTestCase {
         for _ in 0..<Int(seconds * 120) { racer.step(input(racer.state)) }
     }
 
-    static let courses = Courses.all.map { Course(spec: $0) }
+    static let courses: [Course] = parallel(Courses.all.count) { Course(spec: Courses.all[$0]) }
+    static func named(_ s: CourseSpec) -> Course { courses.first { $0.spec.id == s.id }! }
+    /// Runs independent work on every core and keeps the results in order.
+    static func parallel<T>(_ n: Int, _ body: @escaping (Int) -> T) -> [T] {
+        var out = [T?](repeating: nil, count: n); let lock = NSLock()
+        withoutActuallyEscaping(body) { body in
+            nonisolated(unsafe) let body = body
+            withUnsafeMutablePointer(to: &out) { p in
+                nonisolated(unsafe) let p = p
+                DispatchQueue.concurrentPerform(iterations: n) { i in let v = body(i); lock.withLock { p.pointee[i] = v } }
+            }
+        }
+        return out.map { $0! }
+    }
 
     func testAutopilotFinishesEveryCourse() {
         let pilot = Autopilot()
@@ -24,10 +37,10 @@ final class SnowCoreTests: XCTestCase {
             }
             print("\(course.spec.name): time \(racer.state.elapsed) max \(maxSpeed) m/s, longest air \(longest)s, crashes \(crashes), resets \(resets), fish \(racer.state.fishCount)/\(course.fish.count)")
             XCTAssertTrue(racer.state.finished, course.spec.name)
-            XCTAssertLessThan(racer.state.elapsed, 130, course.spec.name)
+            XCTAssertLessThan(racer.state.elapsed, max(100, course.length / 18), course.spec.name)
             XCTAssertLessThan(maxSpeed, 48, course.spec.name)
             XCTAssertGreaterThan(longest, 0.6, course.spec.name)
-            XCTAssertGreaterThan(racer.state.fishCount, course.fish.count / 4, course.spec.name)
+            XCTAssertGreaterThan(racer.state.fishCount, course.fish.filter { course.nearestLane(x: $0.x, d: -$0.z).index == 0 }.count / 4, course.spec.name)
         }
     }
 
@@ -124,8 +137,9 @@ final class SnowCoreTests: XCTestCase {
         XCTAssertGreaterThan(apex["capybara"]!, apex["penguin"]!); XCTAssertGreaterThan(apex["penguin"]!, apex["walrus"]!)
         print("launch", launch, "turn", turned, "apex", apex)
         let pilot = Autopilot(); var fastest: [Float] = [0, 0, 0], overall = fastest
-        for c in Self.courses {
-            var times: [Float] = [], tops: [Float] = []
+        let results = Self.parallel(Self.courses.count) { n -> (times: [Float], tops: [Float], finished: Bool) in
+            let c = Self.courses[n]
+            var times: [Float] = [], tops: [Float] = [], finished = true
             for (_, h) in all {
                 // Average a few slightly different lines: one crash should not decide the comparison.
                 var total: Float = 0, best: Float = 0
@@ -135,10 +149,14 @@ final class SnowCoreTests: XCTestCase {
                         var i = pilot.input(for: r.state, on: c, collected: r.collected); i.steer = clamp(i.steer + nudge, -1, 1)
                         r.step(i); best = max(best, r.state.speed); r.events.removeAll()
                     }
-                    XCTAssertTrue(r.state.finished); total += r.state.elapsed
+                    finished = finished && r.state.finished; total += r.state.elapsed
                 }
                 times.append(total / 16); tops.append(best)
             }
+            return (times, tops, finished)
+        }
+        for (c, (times, tops, finished)) in zip(Self.courses, results) {
+            XCTAssertTrue(finished, c.spec.name)
             print(c.spec.name, "times", times, "top", tops)
             XCTAssertLessThan(times.max()! / times.min()!, 1.11, c.spec.name)
             for i in 0..<3 { overall[i] += times[i] }
@@ -173,8 +191,8 @@ final class SnowCoreTests: XCTestCase {
     }
 
     func testPitsSwallowAndBridgesCarry() {
-        for c in Self.courses { for p in c.spec.pits {
-            let middle = p.d + p.length / 2, hole = c.center(middle) + (p.width > 0 ? p.u : (p.bridge!.u > 0 ? -6 : 6))
+        for c in Self.courses { for p in c.pits {
+            let middle = p.d + p.length / 2, hole = c.lane(p.lane, middle)!.x + (p.width > 0 ? p.u : (p.bridge!.u > 0 ? -6 : 6))
             let rim = c.pitRim(x: hole, z: -middle)
             XCTAssertNotNil(rim, c.spec.name)
             XCTAssertGreaterThan(rim! - c.surface(x: hole, z: -middle).height, 8, c.spec.name)
@@ -183,8 +201,8 @@ final class SnowCoreTests: XCTestCase {
             XCTAssertTrue(r.events.contains(.fell), c.spec.name); XCTAssertGreaterThan(r.state.distance, p.end, c.spec.name)
             XCTAssertNil(c.pitRim(x: r.state.position.x, z: r.state.position.z))
             if let b = p.bridge {
-                var s = Racer(course: c); let x = c.center(p.d - 6) + b.u
-                s.debugPlace(x: x, d: p.d - 6, y: c.surface(x: x, z: -(p.d - 6)).height, speed: 14, toward: c.center(p.end + 4) + b.u, at: p.end + 4)
+                var s = Racer(course: c); let x = c.lane(p.lane, p.d - 6)!.x + b.u
+                s.debugPlace(x: x, d: p.d - 6, y: c.surface(x: x, z: -(p.d - 6)).height, speed: 14, toward: c.lane(p.lane, p.end + 4)!.x + b.u, at: p.end + 4)
                 while s.state.distance < p.end + 3, s.state.elapsed < 5, !s.events.contains(.fell) { s.step(RacerInput()) }
                 XCTAssertFalse(s.events.contains(.fell), "\(c.spec.name) bridge at \(p.d)"); XCTAssertGreaterThan(s.state.distance, p.end)
             }
@@ -210,7 +228,7 @@ final class SnowCoreTests: XCTestCase {
     }
 
     func testMagnetReelsFishIn() {
-        let c = Self.courses[0], magnet = c.powerUps.first { $0.kind == .magnet }!
+        let c = Self.named(Courses.powderMeadow), magnet = c.powerUps.first { $0.kind == .magnet }!
         var r = Racer(course: c), farthest: Float = 0, arrived = 0, last: [Int: Float] = [:]
         r.debugPlace(x: magnet.position.x, d: -magnet.position.z - 1, y: magnet.position.y - 0.95, speed: 14)
         for _ in 0..<(4 * 120) {
@@ -242,8 +260,9 @@ final class SnowCoreTests: XCTestCase {
 
     func testBanksSlideYouBackIntoTheValley() {
         var slow: [String] = [], total = 0
-        for (n, places) in [(0, [Float(300), 620]), (1, [200, 560]), (2, [300, 560]), (3, [280, 850])] {
-            let c = Self.courses[n]
+        for (spec, places) in [(Courses.powderMeadow, [Float(300), 620]), (Courses.firstLight, [200, 560]), (Courses.blueIceCanyon, [300, 560]), (Courses.auroraPlunge, [280, 850]),
+                                (Courses.silverRiver, [280, 760]), (Courses.lanternLakes, [230, 1400]), (Courses.splitPeak, [150, 1340]), (Courses.longWayDown, [280, 1200, 2900])] {
+            let c = Self.named(spec)
             for d in places { for side in [Float(-1), 1] { for speed in [Float(0), 6, 15, 25] { for h in [Handling.penguin, .walrus] {
                 let t = slideBack(c, d: d, side: side, speed: speed, handling: h); total += 1
                 if t == nil || t! > 5 { slow.append("\(c.spec.name) d \(d) side \(side) speed \(speed): \(t.map { "\($0) s" } ?? "never")") }
@@ -268,6 +287,69 @@ final class SnowCoreTests: XCTestCase {
     func testSteeringIsEven() {
         func turned(_ steer: Float) -> Float { var r = moving(); let from = r.state.heading; run(&r, seconds: 0.5) { _ in RacerInput(steer: steer) }; return abs(r.state.heading - from) }
         XCTAssertEqual(turned(1), turned(-1), accuracy: 0.15)
+    }
+
+    private func finish(_ c: Course, _ pilot: Autopilot, _ h: Handling = .penguin, from: Float = 0, to: Float = .infinity) -> (time: Float, fish: Int, lanes: Set<Int>, racer: Racer, resets: Int, hits: Int) {
+        var r = Racer(course: c, handling: h), lanes: Set<Int> = [], start: Float = 0, resets = 0, hits = 0, before = 0
+        while !r.state.finished, r.state.distance < to, r.state.elapsed < 240 {
+            r.step(pilot.input(for: r.state, on: c, collected: r.collected))
+            if r.state.distance < from { start = r.state.elapsed; before = r.state.fishCount }
+            let l = c.nearestLane(x: r.state.position.x, d: r.state.distance); if abs(r.state.position.x - l.x) < l.half, c.apart(l.index, r.state.distance) > 0.9 || l.index == 0 { lanes.insert(l.index) }
+            for e in r.events { switch e { case .respawned: resets += 1; case .hitTree, .hitRock: hits += 1; default: break } }
+            r.events = []
+        }
+        return (r.state.elapsed - start, r.state.fishCount - before, lanes, r, resets, hits)
+    }
+
+    func testEveryRouteIsWorthTaking() {
+        for c in Self.courses {
+            for (i, b) in c.spec.branches.enumerated() {
+                func over(_ route: Branch.Style?) -> (time: Float, fish: Int, seen: Int, resets: Int) {
+                    let runs = Self.parallel(9) { k in self.finish(c, Autopilot(route: route), [.penguin, .capybara, .walrus][k % 3], from: b.start - Float(k / 3) * 6, to: b.end + 10) }
+                    return (runs.reduce(0) { $0 + $1.time } / 9, runs.reduce(0) { $0 + $1.fish } / 9, runs.filter { $0.lanes.contains(i + 1) }.count, runs.reduce(0) { $0 + $1.resets })
+                }
+                let main = over(nil), side = over(b.style)
+                print("ROUTE \(c.spec.name) \(b.name.isEmpty ? "loop" : b.name) \(b.style): main \(main), side \(side)")
+                XCTAssertEqual(side.seen, 9, "\(b.name) was not followed"); XCTAssertEqual(main.seen, 0, "\(b.name) taken by mistake")
+                if b.style == .fast { XCTAssertLessThan(side.time, main.time - 1, b.name) }
+                if b.style == .fish { XCTAssertGreaterThan(side.fish, main.fish + 5, b.name) }
+                XCTAssertLessThan(side.time, main.time * 1.3, b.name)
+            }
+        }
+    }
+
+    func testRidgeIsFasterThanTheValleyBelow() {
+        let c = Self.named(Courses.razorbackRidge)
+        for r in c.spec.ridges {
+            let d = (r.start + r.ramp + r.end) / 2, x = c.center(d)
+            XCTAssertGreaterThan(c.surface(x: x, z: -d).height - c.surface(x: x + r.half + 8, z: -d).height, r.height * 0.7)
+        }
+        for side in [Float(-1), 1] {
+            let top = finish(c, Autopilot(), to: 1400), below = finish(c, Autopilot(offset: 14 * side), to: 1400)
+            print("RIDGE top \(top.time) hits \(top.hits), valley \(below.time) hits \(below.hits) resets \(below.resets)")
+            XCTAssertLessThan(top.time, below.time - 2); XCTAssertEqual(below.resets, 0)
+        }
+    }
+
+    func testFallsGiveAirAndLakesAreFlatIce() {
+        for c in Self.courses {
+            for f in c.spec.drops {
+                var r = Racer(course: c), air: Float = 0
+                r.debugPlace(x: c.center(f.d - 15), d: f.d - 15, y: c.surface(x: c.center(f.d - 15), z: 15 - f.d).height, speed: 18)
+                for _ in 0..<240 { r.step(RacerInput()); air = max(air, r.state.airTime) }
+                XCTAssertGreaterThan(air, 0.35, "\(c.spec.name) fall at \(f.d)")
+            }
+            for i in c.spec.islands { XCTAssertGreaterThan(c.iciness(x: c.center(i.d) + i.u + i.radius + 1.5, z: -i.d), 0.5, c.spec.name); XCTAssertLessThan(c.iciness(x: c.center(i.d) + i.u, z: -i.d), 0.1, c.spec.name) }
+        }
+    }
+
+    func testSceneryStaysOffEveryRun() {
+        for c in Self.courses {
+            let authored = c.spec.trees.count + c.spec.rocks.count + c.spec.branches.reduce(0) { $0 + $1.trees.count + $1.rocks.count } + c.spec.spires.count + 2 * c.spec.arches.count + c.spec.islands.reduce(0) { $0 + $1.trees } + c.spec.snowmen.count + c.spec.cabins.count + c.forks.count
+            let inside = c.obstacles.filter { c.outside(x: $0.position.x, d: -$0.position.z) < 1 }
+            XCTAssertLessThanOrEqual(inside.count, authored, c.spec.name)
+            print("SCENE \(c.spec.name): \(c.obstacles.count) obstacles,", Dictionary(grouping: c.obstacles, by: \.look).map { "\($0.key) \($0.value.count)" }.sorted().joined(separator: ", "))
+        }
     }
 
     func testNothingStandsInAPitOrTheTunnel() {
@@ -305,7 +387,7 @@ final class SnowCoreTests: XCTestCase {
         for c in Self.courses {
             XCTAssertEqual(Set(c.powerUps.map(\.kind)).count, 3, c.spec.name)
             for p in c.powerUps {
-                XCTAssertLessThan(abs(p.position.x - c.center(-p.position.z)), c.halfWidth(-p.position.z), c.spec.name)
+                XCTAssertLessThan(c.outside(x: p.position.x, d: -p.position.z), 0, c.spec.name)
                 c.forObstacles(nearZ: p.position.z) { o in
                     XCTAssertGreaterThan(simd_distance(SIMD2(p.position.x, p.position.z), SIMD2(o.position.x, o.position.z)), o.radius + 1, "\(c.spec.name) power at \(-p.position.z)")
                 }
