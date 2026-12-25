@@ -1,6 +1,6 @@
-# Snowbelly Racer
+# Frostbelly
 
-A downhill belly-sliding racer for iPhone, iPad and Mac (OS 27, Apple silicon). Swift and Metal, no third-party code.
+A downhill belly-sliding racer for iPhone, iPad and Mac (OS 27, Apple silicon). Swift and Metal, no third-party code. The project, scripts and app ID (`net.dseelig.snowbelly`) keep the original working name, Snowbelly.
 
 `reference/` holds GPL-licensed Tux Racer sources, kept only to study how the original feels. Nothing in it is built into or shipped with the app: do not copy code, courses, art or audio from it.
 

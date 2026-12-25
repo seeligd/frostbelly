@@ -43,7 +43,7 @@ class TitleScreen(host: Host, context: Context, private val safe: Edges) : Scree
     init {
         val racers = context.row(6, *animals.toTypedArray()).apply { setPadding(dp(4), dp(4), dp(4), dp(4)); background = shape(INK.alpha(0.55f)).apply { setStroke(dp(1), WHITE.alpha(0.16f)) } }; val race = context.primary("Race", R.drawable.flag, true) { host.start() }; main = race
         background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(0)).apply { setColors(intArrayOf(INK.alpha(0.30f), 0, 0, INK.alpha(0.60f)), floatArrayOf(0f, 0.30f, 0.48f, 1f)) }
-        menus.clipChildren = false; menus.setPadding(safe.left, dp(20), safe.right, dp(20)); menus.addView(Headline(context, "Snowbelly Racer", 50f), at(Gravity.TOP or Gravity.CENTER_HORIZONTAL))
+        menus.clipChildren = false; menus.setPadding(safe.left, dp(20), safe.right, dp(20)); menus.addView(Headline(context, "Frostbelly", 50f), at(Gravity.TOP or Gravity.CENTER_HORIZONTAL))
         menus.addView(context.column(11, Fit(context, dp(12), context.row(8, course, busy.also { it.minimumWidth = 0 }), racers), context.row(0, best.apply { setPadding(0, 0, dp(14), 0) }, style), Centred(context, dp(16), context.secondary("How to play", R.drawable.question) { host.open(Sheet.HELP) }, race, context.secondary("Settings", R.drawable.gear) { host.open(Sheet.SETTINGS) })), at(Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL))
         busy.layoutParams.width = dp(24); busy.layoutParams.height = dp(24); addView(menus, at(Gravity.FILL, -1, -1)); addView(hint, at(Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply { topMargin = dp(92) }); hint.visibility = if (host.settings.hasLooked) GONE else VISIBLE
     }

@@ -7,7 +7,7 @@
     <uses-feature android:name="android.hardware.sensor.accelerometer" android:required="false" />
     <uses-feature android:name="android.hardware.gamepad" android:required="false" />
     <application
-        android:label="Snowbelly Racer"
+        android:label="Frostbelly"
         android:icon="@mipmap/icon"
         android:theme="@style/Game"
         android:appCategory="game"

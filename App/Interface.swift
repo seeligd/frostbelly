@@ -114,7 +114,7 @@ struct TitleOverlay: View {
     /// Name at the top, the racer in the clear middle, and everything to tap centred below with Race the biggest.
     private var menus: some View {
         VStack(spacing: 10) {
-            Headline("Snowbelly Racer", size: 54).allowsHitTesting(false).foregroundStyle(.white).shadow(color: .ink.opacity(0.55), radius: 16, y: 4)
+            Headline("Frostbelly", size: 54).allowsHitTesting(false).foregroundStyle(.white).shadow(color: .ink.opacity(0.55), radius: 16, y: 4)
             Spacer()
             ViewThatFits(in: .horizontal) { HStack(spacing: 12) { coursePicker; racerPicker }; VStack(spacing: 10) { coursePicker; racerPicker } }
             HStack(spacing: 14) {
