@@ -29,3 +29,21 @@ Keyboard: arrows or WASD, Space, Q/E to spin, Space in the air for the signature
 
 ## Next
 Head-to-head over Game Center: see `docs/head-to-head.md`.
+
+## Android
+
+`android/` holds the same game for Android 11 and later, in C++ with a Vulkan 1.1 renderer and AAudio sound. The menus are Kotlin with platform
+views only, so the app has no third-party libraries. It is a port, not a wrapper: `racer.cpp`, `course.cpp`, `game.cpp` and `renderer.cpp` follow
+the Swift files of the same purpose, and `scene.glsl` follows `Shaders.metal`.
+
+Courses, models and characters have one source, the Swift app, which exports them to the Android assets. The export also records reference races,
+and a test checks that the C++ simulation still behaves the same. After changing a course, a model or the physics:
+
+    scripts/android.sh export     # write assets and reference races from the Swift app
+    scripts/android.sh test       # compare the two simulations
+    scripts/android.sh install    # build an optimised app and put it on the connected phone
+    scripts/android.sh bundle     # signed bundle for Google Play; needs android/signing.properties
+
+Needs JDK 21, the Android SDK with platform 37, and the NDK and CMake versions named in `android/app/build.gradle.kts`. Trial builds can watch a race:
+`adb shell am start -n net.dseelig.snowbelly/.MainActivity --es course aurora-plunge --ei animal 2 --ef demo 20`. Debug builds report Vulkan
+mistakes to the log when the Khronos validation layer is installed.

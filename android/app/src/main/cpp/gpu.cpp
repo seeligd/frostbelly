@@ -16,10 +16,18 @@ Gpu::Gpu(const std::string &folder) {
 #ifdef CHECK_VULKAN
     uint32_t n = 0; vkEnumerateInstanceLayerProperties(&n, nullptr); std::vector<VkLayerProperties> found(n); vkEnumerateInstanceLayerProperties(&n, found.data());
     for (auto &l : found) if (!strcmp(l.layerName, "VK_LAYER_KHRONOS_validation")) layers.push_back("VK_LAYER_KHRONOS_validation");
-    note("Vulkan validation: %s", layers.empty() ? "not available" : "on");
+    note("Vulkan validation: %s", layers.empty() ? "not available" : "on"); if (!layers.empty()) { extensions.push_back(VK_EXT_DEBUG_UTILS_EXTENSION_NAME); extensions.push_back(VK_EXT_VALIDATION_FEATURES_EXTENSION_NAME); }
 #endif
     VkInstanceCreateInfo ci{VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO}; ci.pApplicationInfo = &app; ci.enabledLayerCount = uint32_t(layers.size()); ci.ppEnabledLayerNames = layers.data(); ci.enabledExtensionCount = uint32_t(extensions.size()); ci.ppEnabledExtensionNames = extensions.data();
+#ifdef CHECK_VULKAN
+    VkDebugUtilsMessengerCreateInfoEXT log{VK_STRUCTURE_TYPE_DEBUG_UTILS_MESSENGER_CREATE_INFO_EXT}; log.messageSeverity = VK_DEBUG_UTILS_MESSAGE_SEVERITY_WARNING_BIT_EXT | VK_DEBUG_UTILS_MESSAGE_SEVERITY_ERROR_BIT_EXT; log.messageType = VK_DEBUG_UTILS_MESSAGE_TYPE_GENERAL_BIT_EXT | VK_DEBUG_UTILS_MESSAGE_TYPE_VALIDATION_BIT_EXT;
+    log.pfnUserCallback = [](VkDebugUtilsMessageSeverityFlagBitsEXT, VkDebugUtilsMessageTypeFlagsEXT, const VkDebugUtilsMessengerCallbackDataEXT *d, void *) -> VkBool32 { note("VULKAN %s", d->pMessage); return VK_FALSE; };
+    VkValidationFeatureEnableEXT sync = VK_VALIDATION_FEATURE_ENABLE_SYNCHRONIZATION_VALIDATION_EXT; VkValidationFeaturesEXT more{VK_STRUCTURE_TYPE_VALIDATION_FEATURES_EXT}; more.enabledValidationFeatureCount = 1; more.pEnabledValidationFeatures = &sync; more.pNext = &log; if (!layers.empty()) ci.pNext = &more;
+#endif
     check(vkCreateInstance(&ci, nullptr, &instance), "vkCreateInstance");
+#ifdef CHECK_VULKAN
+    if (!layers.empty()) { VkDebugUtilsMessengerEXT m; auto make = reinterpret_cast<PFN_vkCreateDebugUtilsMessengerEXT>(vkGetInstanceProcAddr(instance, "vkCreateDebugUtilsMessengerEXT")); if (make) make(instance, &log, nullptr, &m); }
+#endif
     uint32_t count = 1; vkEnumeratePhysicalDevices(instance, &count, &physical); if (!physical) fail("No Vulkan GPU");
     vkGetPhysicalDeviceProperties(physical, &properties); vkGetPhysicalDeviceMemoryProperties(physical, &memory);
 
