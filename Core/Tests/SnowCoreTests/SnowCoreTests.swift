@@ -73,6 +73,94 @@ final class SnowCoreTests: XCTestCase {
         XCTAssertEqual(r.state.tricks, 1); XCTAssertFalse(r.events.contains(.tumbled))
     }
 
+    private func hops(_ r: Racer) -> Int { r.events.filter { if case .jumped = $0 { true } else { false } }.count }
+    private func fly(_ handling: Handling = Handling()) -> Racer {
+        var r = Racer(course: course, handling: handling); run(&r, seconds: 5) { _ in RacerInput(paddle: true) }; r.events = []
+        r.step(RacerInput(flick: .up)); run(&r, seconds: 0.1) { _ in RacerInput() }
+        return r
+    }
+
+    func testTapInTheAirDoesTheSignatureMoveAndLands() {
+        for h in [Handling.penguin, .capybara, .walrus] {
+            var r = fly(h)
+            run(&r, seconds: 0.08) { _ in RacerInput(jump: true) }; r.step(RacerInput())
+            XCTAssertEqual(r.state.trick, .signature)
+            run(&r, seconds: 2) { _ in RacerInput() }
+            XCTAssertTrue(r.events.contains(.landedTricks(1))); XCTAssertFalse(r.events.contains(.tumbled)); XCTAssertEqual(hops(r), 1)
+        }
+    }
+
+    func testTapJustBeforeLandingIsHarmless() {
+        var r = fly()
+        for _ in 0..<400 where r.state.airborne {
+            let gap = r.state.position.y - course.surface(x: r.state.position.x, z: r.state.position.z).height
+            r.step(RacerInput(jump: gap < 0.8 && gap > 0.3 && r.state.velocity.y < -3))
+        }
+        XCTAssertFalse(r.events.contains(.tumbled)); XCTAssertEqual(r.state.tricks, 0)
+    }
+
+    func testFlickInTheAirIsNotMistakenForATap() {
+        var r = fly()
+        run(&r, seconds: 0.08) { _ in RacerInput(jump: true) }      // the finger lands, then flicks away
+        r.step(RacerInput(flick: .left)); XCTAssertEqual(r.state.trick, .left)
+        run(&r, seconds: 0.5) { _ in RacerInput() }; XCTAssertNotEqual(r.state.trick, .signature)
+    }
+
+    /// Straight line on a slope, no steering: seconds to 10 m/s, and speed after a long run.
+    func testCharactersFeelDifferentButFinishClose() {
+        let all: [(String, Handling)] = [("penguin", .penguin), ("capybara", .capybara), ("walrus", .walrus)]
+        var launch: [String: Float] = [:], turned: [String: Float] = [:], apex: [String: Float] = [:]
+        for (name, h) in all {
+            var r = Racer(course: course, handling: h)
+            while r.state.speed < 10, r.state.elapsed < 20 { r.step(RacerInput(paddle: true)) }
+            launch[name] = r.state.elapsed
+            let from = r.state.heading; run(&r, seconds: 0.5) { _ in RacerInput(steer: 1) }; turned[name] = r.state.heading - from
+            var j = fly(h), top: Float = 0
+            while j.state.airborne { j.step(RacerInput()); top = max(top, j.state.position.y - course.surface(x: j.state.position.x, z: j.state.position.z).height) }
+            apex[name] = top
+        }
+        XCTAssertGreaterThan(launch["walrus"]!, launch["penguin"]!); XCTAssertGreaterThan(launch["penguin"]!, launch["capybara"]!)
+        XCTAssertGreaterThan(turned["penguin"]!, turned["capybara"]!); XCTAssertGreaterThan(turned["capybara"]!, turned["walrus"]!)
+        XCTAssertGreaterThan(apex["capybara"]!, apex["penguin"]!); XCTAssertGreaterThan(apex["penguin"]!, apex["walrus"]!)
+        print("launch", launch, "turn", turned, "apex", apex)
+        let pilot = Autopilot(); var fastest: [Float] = [0, 0, 0]
+        for c in Self.courses {
+            var times: [Float] = [], tops: [Float] = []
+            for (_, h) in all {
+                // Average a few slightly different lines: one crash should not decide the comparison.
+                var total: Float = 0, best: Float = 0
+                for nudge in [Float(-0.06), -0.02, 0.02, 0.06] {
+                    var r = Racer(course: c, handling: h)
+                    while !r.state.finished, r.state.elapsed < 180 {
+                        var i = pilot.input(for: r.state, on: c, collected: r.collected); i.steer = clamp(i.steer + nudge, -1, 1)
+                        r.step(i); best = max(best, r.state.speed); r.events.removeAll()
+                    }
+                    XCTAssertTrue(r.state.finished); total += r.state.elapsed
+                }
+                times.append(total / 4); tops.append(best)
+            }
+            print(c.spec.name, "times", times, "top", tops)
+            XCTAssertLessThan(times.max()! / times.min()!, 1.08, c.spec.name)
+            for i in 0..<3 { fastest[i] += tops[i] / Float(Self.courses.count) }
+        }
+        // Averaged, because one lucky line can decide the top speed of a single course.
+        XCTAssertGreaterThan(fastest[2], max(fastest[0], fastest[1]) + 0.5, "the walrus should be fastest flat out")
+    }
+
+    func testGhostSurvivesSavingAndFollowsTheRun() {
+        var r = Racer(course: course, handling: .walrus), g = GhostRun(character: 2), path: [SIMD3<Float>] = []
+        let pilot = Autopilot()
+        for _ in 0..<(20 * 120) { r.step(pilot.input(for: r.state, on: course, collected: r.collected)); g.record(r.state); path.append(r.state.position) }
+        g.time = r.state.elapsed
+        let back = GhostRun(data: g.data)
+        XCTAssertEqual(back?.samples, g.samples); XCTAssertEqual(back?.character, 2); XCTAssertEqual(back?.time, g.time)
+        for i in stride(from: 0, to: path.count - 8, by: 37) {
+            XCTAssertLessThan(simd_distance(back!.state(at: Float(i) / 120, on: course)!.position, path[i]), 0.12)
+        }
+        XCTAssertNil(g.state(at: 60, on: course))
+        XCTAssertNil(GhostRun(data: g.data.dropLast(4))); XCTAssertNil(GhostRun(data: Data(repeating: 255, count: 64))); XCTAssertNil(GhostRun(data: Data()))
+    }
+
     func testLandingMidTrickTumbles() {
         var r = moving()
         r.step(RacerInput(flick: .up))

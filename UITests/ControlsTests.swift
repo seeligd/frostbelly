@@ -18,6 +18,31 @@ final class ControlsTests: XCTestCase {
         let mid = CGVector(dx: 0.7, dy: 0.6)
         app.coordinate(withNormalizedOffset: mid).press(forDuration: 0.01, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.7, dy: 0.25)), withVelocity: .fast, thenHoldForDuration: 0); shot("flicked")
         app.buttons["pause"].tap(); XCTAssertTrue(app.buttons["Resume"].waitForExistence(timeout: 3)); shot("paused")
+        app.buttons["howto"].tap(); XCTAssertTrue(app.buttons["letsgo"].waitForExistence(timeout: 3)); app.buttons["letsgo"].tap()
+        XCTAssertTrue(app.buttons["Resume"].waitForExistence(timeout: 3))
+    }
+
+    func testTutorialCanBeReopenedFromTheTitle() {
+        let app = XCUIApplication(); app.launchArguments = ["-seenTutorial", "YES", "-character", "2"]; app.launch()
+        XCTAssertTrue(app.buttons["howto"].waitForExistence(timeout: 20)); shot("walrus"); app.buttons["howto"].tap()
+        XCTAssertTrue(app.buttons["letsgo"].waitForExistence(timeout: 5)); shot("help"); app.buttons["letsgo"].tap()
+        XCTAssertTrue(app.buttons["race"].waitForExistence(timeout: 5))
+    }
+
+    /// Messages replace each other quickly here, short then long, which once squeezed the long one into an ellipsis.
+    func testMessagesAreNeverCutOff() {
+        let app = XCUIApplication(); app.launchArguments = ["--demo", "--messages", "-course", "aurora-plunge"]; app.launch()
+        XCTAssertTrue(app.staticTexts["time"].waitForExistence(timeout: 20)); sleep(4)
+        let window = app.windows.firstMatch.frame, message = app.staticTexts["message"].firstMatch
+        for i in 0..<16 {
+            shot("message-\(i)")
+            if message.exists { XCTAssertTrue(window.contains(message.frame), message.label) }
+        }
+    }
+
+    func testARaceEndsWithResults() {
+        let app = XCUIApplication(); app.launchArguments = ["--demo", "-course", "powder-meadow", "-character", "1"]; app.launch()
+        XCTAssertTrue(app.staticTexts["result"].waitForExistence(timeout: 120)); shot("result")
     }
 
     func testChoosingACourseLoadsIt() {

@@ -26,7 +26,7 @@ typedef struct { vector_float4 originSize; } ChunkInstance;     // x, z, size, s
 typedef struct { vector_float4 positionYaw; vector_float4 scale; } ObjectInstance; // scale: xz, y, variant, glow
 typedef struct { vector_float4 positionSize; vector_float4 color; } ParticleInstance;
 typedef struct { vector_float4 a; vector_float4 b; } TrailStamp; // a: x0 z0 x1 z1; b: half width, depth, ridge, unused
-typedef struct { matrix_float4x4 bones[8]; vector_float4 tint; vector_float4 eye; vector_float4 eyeSize; vector_float4 gaze; } CharacterUniforms;
+typedef struct { matrix_float4x4 bones[8]; vector_float4 tint; vector_float4 eye; vector_float4 eyeSize; vector_float4 gaze; unsigned int ghost; } CharacterUniforms;
 typedef struct { vector_float2 uvScale; vector_float2 texel; float amount; float speed; float flash; float time; } PostUniforms;
 
 #endif

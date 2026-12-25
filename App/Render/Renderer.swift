@@ -9,14 +9,12 @@ struct SceneFrame {
     var camera = V3.zero, forward = V3(0, 0, -1), roll: Float = 0
     var fov: Float = 1.05
     var racerPosition = V3.zero
-    var character = Character.penguin
-    var bones = [M4](repeating: .identity, count: 8)
+    var player = RacerVisual(), others: [RacerVisual] = []
     var speed: Float = 0            // 0...1, drives edge blur
     var flash: Float = 0
     var collected: [Bool] = [], takenPowers: [Bool] = []
     var stamps: [TrailStamp] = []
     var particles: [ParticleInstance] = []
-    var scarf: [MeshVertex] = []    // triangle strip in world space
     var resetTrail = false
 }
 
@@ -28,7 +26,7 @@ final class Renderer {
     let device: MTLDevice, queue: MTLCommandQueue, course: Course
     private struct Mesh { var vertices: MTLBuffer, indices: MTLBuffer, count: Int }
     private struct Pipelines {
-        var sky, mountain, terrain, object, character, particle, snowfall, objectShadow, characterShadow: MTLRenderPipelineState
+        var sky, mountain, terrain, object, character, ghost, particle, snowfall, objectShadow, characterShadow: MTLRenderPipelineState
         var trail, trailClear, bloomFirst, bloomDown, bloomUp, composite: MTLRenderPipelineState
     }
     private let pipe: Pipelines
@@ -138,7 +136,7 @@ final class Renderer {
         }
         pipe = Pipelines(
             sky: try main("skyVertex", "skyFragment"), mountain: try main("mountainVertex", "mountainFragment"), terrain: try main("terrainVertex", "terrainFragment"),
-            object: try main("objectVertex", "objectFragment"), character: try main("characterVertex", "characterFragment"),
+            object: try main("objectVertex", "objectFragment"), character: try main("characterVertex", "characterFragment"), ghost: try main("characterVertex", "ghostFragment"),
             particle: try main("particleVertex", "particleFragment", .premultiplied), snowfall: try main("snowfallVertex", "particleFragment", .premultiplied),
             objectShadow: try pipeline("objectShadowVertex", nil, nil, depth: .depth16Unorm),
             characterShadow: try pipeline("characterShadowVertex", nil, nil, depth: .depth16Unorm),
@@ -344,10 +342,15 @@ final class Renderer {
             field: V4(Course.minX, Course.startMargin, Float(Course.columns), Float(course.rows)), trail: V4(front, 0, 0, 0),
             sunColor: V4(theme.sunColor, 0), ambient: V4(theme.ambient, 0), horizon: V4(theme.horizon, theme.clouds), glow: V4(theme.glow, 0), zenith: V4(theme.zenith, theme.night))
         let uniformOffset = upload([uniforms])
-        let rig = s.character.rig
-        var skinData = CharacterUniforms(); skinData.eye = rig.eye; skinData.eyeSize = rig.eyeSize; skinData.gaze = rig.gaze
-        withUnsafeMutableBytes(of: &skinData.bones) { b in s.bones.withUnsafeBytes { b.copyMemory(from: $0) } }
-        let characterOffset = upload([skinData]), arena = arenas[arenaIndex]
+        let arena = arenas[arenaIndex]
+        struct Drawn { let mesh: Mesh, uniforms: Int, scarf: Int, scarfCount: Int }
+        func prepare(_ r: RacerVisual) -> Drawn {
+            let rig = r.character.rig
+            var c = CharacterUniforms(); c.eye = rig.eye; c.eyeSize = rig.eyeSize; c.gaze = rig.gaze; c.ghost = r.ghost
+            withUnsafeMutableBytes(of: &c.bones) { b in r.bones.withUnsafeBytes { b.copyMemory(from: $0) } }
+            return Drawn(mesh: characters[r.character.rawValue], uniforms: upload([c]), scarf: r.scarf.isEmpty ? 0 : upload(r.scarf), scarfCount: r.scarf.count)
+        }
+        let player = prepare(s.player), others = s.others.map(prepare)
 
         // Cull and sort objects into detail levels.
         let frustum = Frustum(vp)
@@ -400,16 +403,14 @@ final class Renderer {
             e.setVertexBuffer(m.vertices, offset: 0, index: 1); e.setVertexBuffer(arena, offset: upload(list), index: 2)
             e.drawIndexedPrimitives(type: .triangle, indexCount: m.count, indexType: .uint32, indexBuffer: m.indices, indexBufferOffset: 0, instanceCount: list.count)
         }
-        func drawCharacter(_ e: MTLRenderCommandEncoder, scarf: Int?) {
-            let racer = characters[s.character.rawValue]
-            e.setVertexBuffer(racer.vertices, offset: 0, index: 1); e.setVertexBuffer(arena, offset: characterOffset, index: 2)
-            e.drawIndexedPrimitives(type: .triangle, indexCount: racer.count, indexType: .uint32, indexBuffer: racer.indices, indexBufferOffset: 0)
-            if let scarf, s.scarf.count > 3 {
-                e.setCullMode(.none); e.setVertexBuffer(arena, offset: scarf, index: 1)
-                e.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: s.scarf.count)
+        func drawCharacter(_ e: MTLRenderCommandEncoder, _ r: Drawn) {
+            e.setVertexBuffer(r.mesh.vertices, offset: 0, index: 1); e.setVertexBuffer(arena, offset: r.uniforms, index: 2)
+            e.drawIndexedPrimitives(type: .triangle, indexCount: r.mesh.count, indexType: .uint32, indexBuffer: r.mesh.indices, indexBufferOffset: 0)
+            if r.scarfCount > 3 {
+                e.setCullMode(.none); e.setVertexBuffer(arena, offset: r.scarf, index: 1)
+                e.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: r.scarfCount)
             }
         }
-        let scarf = s.scarf.isEmpty ? nil : upload(s.scarf)
 
         for c in 0..<2 {
             let d = MTLRenderPassDescriptor()
@@ -421,7 +422,7 @@ final class Renderer {
                 e.setRenderPipelineState(pipe.objectShadow)
                 objects(e, c == 0 ? pineNear : pineMid, cast[c][0]); objects(e, rockFar, cast[c][1])
                 if c == 0 { for (i, m) in [flagA, flagB, startGate, finishGate].enumerated() { objects(e, m, propLists[i]) }; objects(e, fish, fishes); for (i, m) in powers.enumerated() { objects(e, m, powerLists[i]) } }
-                e.setRenderPipelineState(pipe.characterShadow); drawCharacter(e, scarf: scarf)
+                e.setRenderPipelineState(pipe.characterShadow); drawCharacter(e, player)
             }
         }
 
@@ -452,7 +453,11 @@ final class Renderer {
             e.setVertexBuffer(arena, offset: uniformOffset, index: 0); e.setFragmentBuffer(arena, offset: uniformOffset, index: 0)
             e.setFragmentTexture(noiseTexture, index: 2); e.setFragmentTexture(trailTexture, index: 3); e.setFragmentTexture(shadowMap, index: 4)
             e.setFrontFacing(.counterClockwise); e.setCullMode(.back); e.setDepthStencilState(depthWrite)
-            e.setRenderPipelineState(pipe.character); e.setFragmentBuffer(arena, offset: characterOffset, index: 2); drawCharacter(e, scarf: scarf)
+            e.setRenderPipelineState(pipe.character); e.setFragmentBuffer(arena, offset: player.uniforms, index: 2); drawCharacter(e, player)
+            for (i, r) in others.enumerated() {
+                e.setCullMode(.back); e.setRenderPipelineState(s.others[i].ghost > 0 ? pipe.ghost : pipe.character)
+                e.setFragmentBuffer(arena, offset: r.uniforms, index: 2); drawCharacter(e, r)
+            }
             e.setCullMode(.back); e.setRenderPipelineState(pipe.object)
             objects(e, pineNear, near); objects(e, rockNear, rocksN); objects(e, fish, fishes)
             for (i, m) in powers.enumerated() { objects(e, m, powerLists[i]) }

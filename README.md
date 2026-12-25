@@ -7,21 +7,23 @@ A downhill belly-sliding racer for iPhone, iPad and Mac (OS 27, Apple silicon). 
 ## Layout
 - `Core/`: courses, terrain and a fixed 120 Hz simulation with no UI or graphics code. Tests: `cd Core && swift test`
 - `App/Render/`: Metal renderer, shaders and procedural models
+- `App/Puppet.swift`: animates any racer from simulation states: the player, a ghost, later a friend
 - `App/`: game flow, input, synthesised audio, SwiftUI interface
 - `project.yml`: run `xcodegen generate` after changing it or adding files
 
 ## Develop
 - `scripts/build.sh mac` or `scripts/build.sh sim`
-- `scripts/shots.sh <folder> 5,14,43 [--slalom|--title|--icon] [--course 0-3] [--character 0-2] [--power N] [--size 1600x740]`: autopilot screenshots and GPU timings
+- `scripts/shots.sh <folder> 5,14,43 [--slalom|--title|--icon] [--course 0-3] [--character 0-2] [--power N] [--ghost 0-2] [--signature] [--size 1600x740]`: autopilot screenshots and GPU timings
 - Launch a debug build with `--demo` to watch the autopilot race
+- Character handling is data too: `Core/Sources/SnowCore/Handling.swift`. The tests check that racers stay close in time
 - New courses are data: add a `CourseSpec` in `Core/Sources/SnowCore/Courses.swift`
 
 ## Controls
-Drag on the left to steer (or tilt, in Settings); tap or flick up to jump, hold and release to jump higher; flick in the air for tricks; Brake and Paddle buttons.
-Keyboard: arrows or WASD, Space, Q/E to spin, Esc. Game controllers work too (right stick for tricks).
+Drag on the left to steer (or tilt, in Settings); tap or flick up to jump, hold and release to jump higher; flick in the air for tricks, or tap for the character's signature move; Brake and Paddle buttons.
+Keyboard: arrows or WASD, Space, Q/E to spin, Space in the air for the signature move, Esc. Game controllers work too (right stick for tricks).
 
 ## TestFlight
 `python3 scripts/testflight.py --version 0.1.0 --build 1` archives both platforms locally; `--upload` sends them.
 
 ## Next
-Device tuning, ghosts, then head-to-head over Game Center.
+Head-to-head over Game Center: see `docs/head-to-head.md`.

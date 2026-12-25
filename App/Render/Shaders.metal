@@ -345,9 +345,7 @@ vertex float4 characterShadowVertex(const device MeshVertex *verts [[buffer(1)]]
                                     constant FrameUniforms &u [[buffer(0)]], constant uint &slice [[buffer(3)]], uint vid [[vertex_id]]) {
     float3 n; return u.shadow[slice] * skin(verts[vid], c, n);
 }
-fragment float4 characterFragment(CharacterOut in [[stage_in]], constant FrameUniforms &u [[buffer(0)]],
-                                  constant CharacterUniforms &c [[buffer(2)]], bool front [[front_facing]],
-                                  texture2d<float> noise [[texture(2)]], depth2d_array<float> shadowMap [[texture(4)]]) {
+static float3 shadeCharacter(CharacterOut in, constant FrameUniforms &u, constant CharacterUniforms &c, depth2d_array<float> shadowMap) {
     float3 N = normalize(in.normal);
     if (dot(N, u.camera.xyz - in.world) < 0) N = -N;     // the scarf ribbon is two-sided
     float shadow = sunShadow(shadowMap, u, in.world + N * 0.06, 1.0);
@@ -364,7 +362,26 @@ fragment float4 characterFragment(CharacterOut in [[stage_in]], constant FrameUn
         albedo = mix(albedo, eye, inside); gloss = mix(gloss, 0.85, inside);
     }
     float3 col = shadeObject(albedo, N, in.world, gloss, shadow, 0.3, 1.1, u);
+    return col;
+}
+
+fragment float4 characterFragment(CharacterOut in [[stage_in]], constant FrameUniforms &u [[buffer(0)]],
+                                  constant CharacterUniforms &c [[buffer(2)]], depth2d_array<float> shadowMap [[texture(4)]]) {
+    float3 col = shadeCharacter(in, u, c, shadowMap);
     return float4(applyFog(mix(col, c.tint.rgb, c.tint.a), in.world, u), 1);
+}
+
+struct GhostOut { float4 color [[color(0)]]; uint mask [[sample_mask]]; };
+
+/// Fills only some of each pixel's samples, which resolves to even transparency without any sorting.
+fragment GhostOut ghostFragment(CharacterOut in [[stage_in]], constant FrameUniforms &u [[buffer(0)]],
+                                constant CharacterUniforms &c [[buffer(2)]], depth2d_array<float> shadowMap [[texture(4)]]) {
+    float3 col = shadeCharacter(in, u, c, shadowMap), V = normalize(u.camera.xyz - in.world);
+    float rim = pow(1 - abs(dot(normalize(in.normal), V)), 2.0);
+    // Deep blue glass: anything paler disappears against the snow.
+    float light = 0.35 + 0.65 * u.horizon.b;
+    col = mix(col * 0.5, float3(0.01, 0.17, 0.72) * light, 0.72) + float3(0.0, 0.22, 0.42) * rim * light;
+    return { float4(applyFog(col, in.world, u), 1), c.ghost >= 4 ? 15u : c.ghost == 3 ? 7u : 5u };
 }
 
 // MARK: Particles

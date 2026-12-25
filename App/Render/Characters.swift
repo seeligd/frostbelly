@@ -2,11 +2,24 @@ import Foundation
 import simd
 import SnowCore
 
-/// Who is racing. Purely a look: every character handles the same, so races stay fair.
+/// Who is racing: looks, handling and a signature move.
 enum Character: Int, CaseIterable, Identifiable {
     case penguin, capybara, walrus
     var id: Int { rawValue }
     var name: String { switch self { case .penguin: "Penguin"; case .capybara: "Capybara"; case .walrus: "Walrus" } }
+
+    var handling: Handling { switch self { case .penguin: .penguin; case .capybara: .capybara; case .walrus: .walrus } }
+    var style: String {
+        switch self {
+        case .penguin: "Agile: tightest turns and quickest tricks"
+        case .capybara: "Springy: fast starts and the highest jumps"
+        case .walrus: "Heavy: slow to get going, fastest flat out"
+        }
+    }
+    var signature: String { switch self { case .penguin: "Barrel roll"; case .capybara: "Yuzu toss"; case .walrus: "Helicopter" } }
+    func name(of trick: Flick) -> String {
+        switch trick { case .up: "Front flip"; case .down: "Backflip"; case .left: "Left spin"; case .right: "Right spin"; case .signature: signature }
+    }
 
     static var selected: Character {
         get { Character(rawValue: UserDefaults.standard.integer(forKey: "character")) ?? .penguin }
@@ -60,8 +73,7 @@ enum Character: Int, CaseIterable, Identifiable {
                 (V4(color(p, n), 0), SIMD4(0, side > 0 ? bones.right : bones.left, UInt8(smoothstep(blend.0, blend.1, p.x) * 255), 45))
             }
             if side < 0 { for i in m.vertices.indices { m.vertices[i].px *= -1; m.vertices[i].nx *= -1 }; m.orient() }
-            let base = UInt32(out.vertices.count)
-            out.vertices += m.vertices; out.indices += m.indices.map { $0 + base }
+            out.append(m)
         }
     }
 
@@ -97,7 +109,12 @@ enum Character: Int, CaseIterable, Identifiable {
             c = simd_mix(c, dark * 1.8, V3(repeating: smoothstep(-0.70, -0.82, p.z)))
             if p.y > 0.75, p.z < -0.30, p.z > -0.42 { c = simd_mix(c, dark, V3(repeating: 0.45)) }
             return c * (0.86 + 0.28 * Noise.value(p.x * 45, p.z * 14 + p.y * 24, 9))        // coarse, streaky coat
-        }, extras: [scarf(rig.scarf, radius: 0.245, knot: V3(0.13, 0.70, -0.13)), orange, leaf, nostrils])
+        }, extras: [scarf(rig.scarf, radius: 0.245, knot: V3(0.13, 0.70, -0.13)), nostrils])
+        // The yuzu is its own piece on its own bone, so it can leave the head.
+        out.append(SDF.mesh(min: V3(-0.14, 0.76, -0.58), max: V3(0.14, 1.02, -0.32), cell: 0.0145) { min(orange.field($0), leaf.field($0)) } shade: { p, n in
+            let part = leaf.field(p) < orange.field(p) ? leaf : orange
+            return (V4(part.color(p, n), 0), SIMD4(6, 6, 0, part.gloss))
+        })
         limb(&out, bones: (2, 3), min: V3(0.10, 0.02, -0.56), max: V3(0.56, 0.42, -0.08), blend: (0.20, 0.30),
              field: { SDF.blend(SDF.capsule($0, V3(0.22, 0.27, -0.22), V3(0.38, 0.13, -0.37), 0.085, 0.060), SDF.ellipsoid($0 - V3(0.41, 0.115, -0.42), V3(0.062, 0.040, 0.080)), 0.05) },
              color: { p, _ in simd_mix(fur, dark, V3(repeating: smoothstep(0.30, 0.40, p.x))) })

@@ -20,6 +20,11 @@ struct MeshVertex {
 struct MeshData {
     var vertices: [MeshVertex] = [], indices: [UInt32] = []
 
+    mutating func append(_ m: MeshData) {
+        let base = UInt32(vertices.count)
+        vertices += m.vertices; indices += m.indices.map { $0 + base }
+    }
+
     mutating func triangle(_ a: V3, _ b: V3, _ c: V3, _ ca: V4, _ cb: V4, _ cc: V4, normals: (V3, V3, V3)? = nil,
                            extra: (SIMD4<UInt8>, SIMD4<UInt8>, SIMD4<UInt8>) = (.zero, .zero, .zero)) {
         let n = simd_normalize(simd_cross(b - a, c - a)), i = UInt32(vertices.count)

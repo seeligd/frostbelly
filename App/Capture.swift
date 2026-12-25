@@ -46,6 +46,25 @@ enum Capture {
                 return i
             }
         }
+        // Race a recorded autopilot run by another character.
+        if let g = args.firstIndex(of: "--ghost"), let n = Int(args[g + 1]), let who = Character(rawValue: n) {
+            var r = Racer(course: course, handling: who.handling), run = GhostRun(character: n); let pilot = Autopilot()
+            while !r.state.finished, r.state.elapsed < 180 { r.step(pilot.input(for: r.state, on: course, collected: r.collected)); run.record(r.state); r.events.removeAll() }
+            run.time = r.state.elapsed; game.ghost = GhostRun(data: run.data)
+        } else { game.ghost = nil }
+        // Fly every jump with the signature move, up close.
+        if args.contains("--signature") {
+            let pilot = Autopilot()
+            game.script = { s in
+                var i = pilot.input(for: s, on: course, collected: [Bool](repeating: false, count: course.fish.count))
+                i.flick = !s.airborne && s.speed > 11 ? .up : s.airborne && s.trick == nil && s.combo == 0 && s.airTime < 0.3 ? .signature : nil
+                return i
+            }
+            game.cameraOverride = { s in
+                let eye = s.position + V3(2.6, 1.2, 1.9)
+                return (eye, simd_normalize(s.position + V3(0, 0.6, 0) - eye), 0.8)
+            }
+        }
         if !title { game.start() }
         let d = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: Renderer.outputFormat, width: w, height: h, mipmapped: false)
         d.usage = [.renderTarget]; d.storageMode = .shared

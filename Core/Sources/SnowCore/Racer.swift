@@ -4,7 +4,8 @@ import simd
 /// A flick: up jumps when on the snow; in the air each direction is a trick.
 public enum Flick: Int, Sendable, CaseIterable {
     case up, down, left, right
-    public var trickName: String { switch self { case .up: "Front flip"; case .down: "Backflip"; case .left: "Left spin"; case .right: "Right spin" } }
+    /// Each character's own move, from a quick tap in the air.
+    case signature
 }
 
 public struct RacerInput: Sendable, Equatable {
@@ -36,7 +37,9 @@ public struct RacerState: Sendable {
     public var elapsed: Float = 0, fishCount = 0, finished = false
     /// Seconds left on each effect.
     public var boost: Float = 0, superJump: Float = 0, magnet: Float = 0
-    public var trick: Flick?, trickTime: Float = 0
+    public var trick: Flick?
+    /// 0...1 through the current trick.
+    public var trickProgress: Float = 0
     /// Tricks finished during this flight, and over the whole race.
     public var combo = 0, tricks = 0
     public var speed: Float { simd_length(velocity) }
@@ -49,18 +52,18 @@ public struct Racer: Sendable {
     public static let dt: Float = 1 / 120
     /// Paddling pushes hardest from a standstill and fades to nothing at this speed (m/s).
     public static let paddleLimit: Float = 12
-    public static let trickDuration: Float = 0.62
+    static let trickDuration: Float = 0.62, signatureDuration: Float = 0.85
     static let gravity = SIMD3<Float>(0, -9.81, 0)
 
-    public let course: Course
+    public let course: Course, handling: Handling
     public private(set) var state = RacerState()
     public private(set) var collected: [Bool]
     public var events: [RacerEvent] = []
     public private(set) var takenPowers: [Bool]
-    private var stuck: Float = 0, queued: Flick?, queueTime: Float = 0
+    private var stuck: Float = 0, queued: Flick?, queueTime: Float = 0, pressedInAir = false, reward: Float = 0
 
-    public init(course: Course) {
-        self.course = course
+    public init(course: Course, handling: Handling = Handling()) {
+        self.course = course; self.handling = handling
         collected = Array(repeating: false, count: course.fish.count)
         takenPowers = Array(repeating: false, count: course.powerUps.count)
         let x = course.center(0), s = course.surface(x: x, z: 0)
@@ -104,7 +107,7 @@ public struct Racer: Sendable {
         state.position = SIMD3(x, s.height, z); state.normal = s.normal
         state.velocity = .zero; state.heading = 0; state.airborne = false; state.stun = 0
         state.charge = 0; state.charging = false
-        state.trick = nil; state.combo = 0; queued = nil
+        state.trick = nil; state.combo = 0; queued = nil; reward = 0
         stuck = 0
         events.append(.respawned)
     }
@@ -114,11 +117,12 @@ public struct Racer: Sendable {
         let ice = course.iciness(x: state.position.x, z: state.position.z)
         let powder = course.powder(x: state.position.x, z: state.position.z)
         state.ice = ice
-        var v = state.velocity + (Self.gravity - n * simd_dot(Self.gravity, n)) * dt
+        let along = Self.gravity - n * simd_dot(Self.gravity, n)
+        var v = state.velocity + along * (simd_dot(along, state.velocity) > 0 ? handling.pull : 1) * dt
 
         // Steering turns the body; the edges then pull the velocity round to match.
         let speed = simd_length(v)
-        var yaw = state.steer * lerp(2.1, 1.25, clamp(speed / 30, 0, 1))
+        var yaw = state.steer * lerp(2.1, 1.25, clamp(speed / 30, 0, 1)) * handling.turn
         if state.braking { yaw *= 1.45 }
         state.heading += yaw * dt
         if speed > 1.5 {
@@ -132,20 +136,20 @@ public struct Racer: Sendable {
         var vf = simd_dot(v, fwd), vs = simd_dot(v, side)
         state.slip = vs
         let before = vs
-        vs *= exp(-lerp(4.6, 0.85, ice) * dt)
+        vs *= exp(-lerp(4.6, 0.85, ice) * handling.grip * dt)
         // A clean carve keeps most of its speed.
         if vf > 0 { vf = sqrt(vf * vf + 0.8 * (before * before - vs * vs)) }
         v = fwd * vf + side * vs
 
         let now = simd_length(v)
         if now > 0.01 {
-            var decel = 9.81 * n.y * (lerp(0.035, 0.012, ice) + 0.16 * powder)
-            decel += (state.charging ? 0.0030 : 0.0037) * now * now
+            var decel = 9.81 * n.y * (lerp(0.035, 0.012, ice) + 0.16 * powder * handling.powder)
+            decel += (state.charging ? 0.0030 : 0.0037) * handling.drag * now * now
             if state.braking { decel += lerp(7.5, 2.2, ice) }
             v *= max(0, now - decel * dt) / now
         }
         if state.boost > 0, !state.braking { v += fwd * (10 * max(0, 1 - now / 44)) * dt }
-        if state.paddling, now < Self.paddleLimit { v += fwd * (6.5 * (1 - now / Self.paddleLimit)) * dt }
+        if state.paddling, now < Self.paddleLimit { v += fwd * (6.5 * handling.paddle * (1 - now / Self.paddleLimit)) * dt }
         state.velocity = v
     }
 
@@ -161,16 +165,19 @@ public struct Racer: Sendable {
 
     private mutating func updateJump(_ input: RacerInput, _ dt: Float) {
         if input.jump && !state.finished {
+            if !state.charging { pressedInAir = state.airborne && state.airTime > 0.12 }
             state.charging = true
             state.charge = min(1, state.charge + dt / 0.65)
         } else if state.charging {
+            // A quick tap in the air has nothing to push off, so it is the signature move.
+            if pressedInAir, state.airborne, state.charge < 0.35 { queued = .signature; queueTime = 0.35 }
             leap(state.charge)
         }
     }
 
     private mutating func leap(_ charge: Float) {
         if !state.airborne || state.airTime < 0.12 {
-            let power = (3.4 + 3.4 * charge) * (state.superJump > 0 ? 1.55 : 1)
+            let power = (3.4 + 3.4 * charge) * handling.jump * (state.superJump > 0 ? 1.55 : 1)
             let vn = min(0, simd_dot(state.velocity, state.normal))
             state.velocity += -state.normal * vn + simd_normalize(state.normal + SIMD3(0, 1, 0)) * power
             state.airborne = true
@@ -185,28 +192,43 @@ public struct Racer: Sendable {
         queueTime -= dt
         if queueTime <= 0 { queued = nil }
         guard state.airborne else { return }
-        if state.trick != nil {
-            state.trickTime += dt
-            if state.trickTime >= Self.trickDuration { state.trick = nil; state.combo += 1; state.tricks += 1 }
+        if let trick = state.trick {
+            state.trickProgress += dt / length(of: trick)
+            if state.trickProgress >= 1 { complete(trick) }
         }
         if state.trick == nil, let f = queued, state.airTime > 0.05 {
-            state.trick = f; state.trickTime = 0; queued = nil
+            queued = nil
+            // Taps are easy to make by accident, so this one only starts with room to finish it.
+            if f == .signature, !hasAir(for: length(of: f)) { return }
+            state.trick = f; state.trickProgress = 0
             events.append(.tricked(f))
         }
     }
 
+    private func length(of trick: Flick) -> Float { (trick == .signature ? Self.signatureDuration : Self.trickDuration) * handling.trickTime }
+
+    private func hasAir(for time: Float) -> Bool {
+        let p = state.position + state.velocity * time + Self.gravity * (time * time / 2)
+        return p.y > course.surface(x: p.x, z: p.z).height + 0.1
+    }
+
+    private mutating func complete(_ trick: Flick) {
+        state.trick = nil; state.combo += 1; state.tricks += 1
+        reward += trick == .signature ? 1.5 : 0.9
+    }
+
     /// Finishing a trick before touchdown pays out in speed; landing halfway through hurts.
     private mutating func settleTricks() {
-        if state.trick != nil {
-            if state.trickTime > Self.trickDuration * 0.80 { state.combo += 1; state.tricks += 1 }
+        if let trick = state.trick {
+            if state.trickProgress > 0.80 { complete(trick) }
             else {
-                state.velocity *= 0.62; state.stun = 0.6; state.combo = 0
+                state.velocity *= 0.62; state.stun = 0.6; state.combo = 0; reward = 0
                 events.append(.tumbled)
             }
             state.trick = nil
         }
-        if state.combo > 0 { state.boost = min(4, state.boost + 0.9 * Float(state.combo)); events.append(.landedTricks(state.combo)) }
-        state.combo = 0
+        if state.combo > 0 { state.boost = min(4, state.boost + reward); events.append(.landedTricks(state.combo)) }
+        state.combo = 0; reward = 0
     }
 
     private mutating func collectPowers() {
@@ -260,9 +282,10 @@ public struct Racer: Sendable {
         let vn = simd_dot(state.velocity, n)
         guard vn < 0 else { return }
         state.velocity -= n * (vn * 1.45)
-        state.velocity *= lerp(0.92, 0.5, clamp(-vn / 12, 0, 1))
+        let kept = lerp(0.92, 0.5, clamp(-vn / 12, 0, 1))
+        state.velocity *= lerp(kept, 1, handling.toughness)
         if vn < -2 {
-            state.stun = 0.6
+            state.stun = 0.6 * (1 - handling.toughness * 0.5)
             events.append(o.kind == .tree ? .hitTree(-vn) : .hitRock(-vn))
         }
     }
@@ -304,7 +327,7 @@ public struct Autopilot: Sendable {
         let moving = s.speed > 2 ? atan2(s.velocity.x, -s.velocity.z) : s.heading
         var out = RacerInput(steer: clamp(wrapAngle(steerTo - moving) * 2.8, -1, 1), paddle: s.speed < 9)
         // Show off on the big jumps.
-        if s.airborne, s.trick == nil, s.combo == 0, s.airTime > 0.15, s.airTime < 0.3, s.velocity.y > -1.5, s.speed > 17 { out.flick = Flick(rawValue: Int(s.distance) % 4) }
+        if s.airborne, s.trick == nil, s.combo == 0, s.airTime > 0.15, s.airTime < 0.3, s.velocity.y > -1.5, s.speed > 17 { out.flick = Flick(rawValue: Int(s.distance) % 5) }
         return out
     }
 }

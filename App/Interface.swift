@@ -9,9 +9,25 @@ private extension Color {
     static let coral = Color(red: 1.0, green: 0.36, blue: 0.22), ink = Color(red: 0.03, green: 0.12, blue: 0.20)
 }
 
+// Nothing in the game may end in an ellipsis. Short labels keep their full width, headlines step
+// down in size until they fit, and longer text wraps.
+private struct Headline: View {
+    let text: String, size: CGFloat
+    init(_ text: String, size: CGFloat) { self.text = text; self.size = size }
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            ForEach([1, 0.8, 0.62, 0.48, 0.36], id: \.self) { k in Text(text).font(.system(size: size * k, weight: .black)).fixedSize() }
+        }
+    }
+}
+private extension View {
+    func wraps() -> some View { lineLimit(nil).fixedSize(horizontal: false, vertical: true) }
+}
+
 struct GameScreen: View {
     let host: GameHost, loading: Bool, pickCourse: (String) -> Void
     @State private var showSettings = false
+    @State private var showHelp = false
     @Environment(\.scenePhase) private var scenePhase
     private var game: Game { host.game }
 
@@ -19,15 +35,16 @@ struct GameScreen: View {
         ZStack {
             MetalGameView(host: host).ignoresSafeArea()
             switch game.phase {
-            case .title: TitleOverlay(game: game, settings: $showSettings, loading: loading, pickCourse: pickCourse)
-            case .tutorial: TutorialOverlay { game.finishTutorial() }
+            case .title where showHelp, .paused where showHelp: TutorialOverlay(character: game.character, button: "Got it", icon: "checkmark") { showHelp = false }
+            case .title: TitleOverlay(game: game, settings: $showSettings, help: $showHelp, loading: loading, pickCourse: pickCourse)
+            case .tutorial: TutorialOverlay(character: game.character, button: "Let's go", icon: "flag.checkered") { game.finishTutorial() }
             case .countdown, .racing: RaceOverlay(game: game)
-            case .paused: PauseOverlay(game: game, settings: $showSettings)
+            case .paused: PauseOverlay(game: game, settings: $showSettings, help: $showHelp)
             case .finished: if let r = game.result { ResultOverlay(game: game, result: r) }
             }
         }
-        .animation(.snappy, value: game.phase)
-        .fontDesign(.rounded)
+        .animation(.snappy, value: game.phase).animation(.snappy, value: showHelp)
+        .fontDesign(.rounded).dynamicTypeSize(...DynamicTypeSize.xLarge)
         .sheet(isPresented: $showSettings) { SettingsView() }
         .onChange(of: scenePhase) { _, p in
             if p == .active { game.audio?.start() } else { game.pause(); game.audio?.stop() }
@@ -42,7 +59,7 @@ struct PrimaryButton: View {
     let title: String, icon: String, action: () -> Void
     var body: some View {
         Button(action: action) {
-            Label(title, systemImage: icon).font(.title3.weight(.bold)).padding(.horizontal, 26).padding(.vertical, 14)
+            Label(title, systemImage: icon).font(.title3.weight(.bold)).fixedSize().padding(.horizontal, 26).padding(.vertical, 14)
                 .foregroundStyle(.white).background(Color.coral.gradient, in: .capsule)
         }.buttonStyle(.plain).shadow(color: .coral.opacity(0.4), radius: 14, y: 5)
     }
@@ -51,7 +68,7 @@ struct SecondaryButton: View {
     let title: String, icon: String, action: () -> Void
     var body: some View {
         Button(action: action) {
-            Label(title, systemImage: icon).font(.headline).padding(.horizontal, 20).padding(.vertical, 13).foregroundStyle(.white).contentShape(.capsule)
+            Label(title, systemImage: icon).font(.headline).fixedSize().padding(.horizontal, 20).padding(.vertical, 13).foregroundStyle(.white).contentShape(.capsule)
         }.buttonStyle(.plain).glassEffect(.regular.tint(.ink.opacity(0.55)).interactive(), in: .capsule)
     }
 }
@@ -59,12 +76,12 @@ struct SecondaryButton: View {
 struct TitleOverlay: View {
     let game: Game
     @Binding var settings: Bool
+    @Binding var help: Bool
     let loading: Bool, pickCourse: (String) -> Void
     var body: some View {
         VStack(alignment: .leading, spacing: 11) {
             Spacer()
-            Text("Snowbelly Racer").font(.system(size: 60, weight: .black)).foregroundStyle(.white).shadow(color: .ink.opacity(0.55), radius: 16, y: 4)
-                .minimumScaleFactor(0.6).lineLimit(1)
+            Headline("Snowbelly Racer", size: 60).foregroundStyle(.white).shadow(color: .ink.opacity(0.55), radius: 16, y: 4)
             HStack(spacing: 12) {
                 Menu {
                     ForEach(Courses.all, id: \.id) { c in Button("\(c.name) (\(c.level))") { if c.id != game.course.spec.id { pickCourse(c.id) } } }
@@ -72,25 +89,27 @@ struct TitleOverlay: View {
                     HStack(spacing: 8) {
                         Image(systemName: "mountain.2.fill"); Text(game.course.spec.name); Text(game.course.spec.level).opacity(0.75)
                         if loading { ProgressView().tint(.white).controlSize(.small) } else { Image(systemName: "chevron.up.chevron.down").font(.footnote.weight(.bold)) }
-                    }.font(.headline).padding(.horizontal, 16).padding(.vertical, 11).foregroundStyle(.white).contentShape(.capsule)
+                    }.font(.headline).fixedSize().padding(.horizontal, 16).padding(.vertical, 11).foregroundStyle(.white).contentShape(.capsule)
                 }.menuOrder(.fixed).buttonStyle(.plain).glassEffect(.regular.tint(.ink.opacity(0.55)).interactive(), in: .capsule).accessibilityIdentifier("course")
-                if let b = game.best { Label(b.raceTime, systemImage: "trophy.fill").font(.headline).monospacedDigit().foregroundStyle(.white).shadow(color: .ink.opacity(0.6), radius: 6) }
+                if let b = game.best { Label(b.raceTime, systemImage: "trophy.fill").font(.headline).monospacedDigit().fixedSize().foregroundStyle(.white).shadow(color: .ink.opacity(0.6), radius: 6) }
             }
             HStack(spacing: 6) {
                 ForEach(Character.allCases) { c in
                     Button { game.choose(c) } label: {
-                        Text(c.name).font(.headline).padding(.horizontal, 16).padding(.vertical, 9)
+                        Text(c.name).font(.headline).fixedSize().padding(.horizontal, 16).padding(.vertical, 9)
                             .foregroundStyle(game.character == c ? Color.ink : .white)
                             .background(game.character == c ? Color.white : .clear, in: .capsule).contentShape(.capsule)
                     }.buttonStyle(.plain).accessibilityAddTraits(game.character == c ? .isSelected : [])
                 }
-            }.padding(4).glassEffect(.regular.tint(.ink.opacity(0.55)), in: .capsule).animation(.snappy, value: game.character)
+            }.padding(4).glassEffect(.regular.tint(.ink.opacity(0.55)), in: .capsule)
+            Text(game.character.style).font(.subheadline.weight(.semibold)).wraps().foregroundStyle(.white).shadow(color: .ink.opacity(0.8), radius: 5).id(game.character)
             HStack(spacing: 12) {
                 PrimaryButton(title: "Race", icon: "flag.checkered") { game.start() }.keyboardShortcut(.defaultAction).accessibilityIdentifier("race")
+                SecondaryButton(title: "How to play", icon: "questionmark.circle.fill") { help = true }.accessibilityIdentifier("howto")
                 SecondaryButton(title: "Settings", icon: "gearshape.fill") { settings = true }
-            }.padding(.top, 4)
+            }.padding(.top, 2)
         }
-        .padding(28).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
+        .padding(.horizontal, 28).padding(.vertical, 20).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
         .background(LinearGradient(colors: [.ink.opacity(0.55), .clear], startPoint: .bottomLeading, endPoint: .center).ignoresSafeArea().allowsHitTesting(false))
     }
 }
@@ -102,8 +121,8 @@ struct RaceOverlay: View {
             VStack {
                 HStack(alignment: .top) {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(game.hud.time.raceTime).font(.system(size: 30, weight: .heavy)).monospacedDigit().accessibilityIdentifier("time")
-                        Label("\(game.hud.fish)", systemImage: "fish.fill").font(.title3.weight(.bold)).foregroundStyle(Color(red: 1, green: 0.80, blue: 0.42)).monospacedDigit()
+                        Text(game.hud.time.raceTime).font(.system(size: 30, weight: .heavy)).monospacedDigit().fixedSize().accessibilityIdentifier("time")
+                        Label("\(game.hud.fish)", systemImage: "fish.fill").font(.title3.weight(.bold)).foregroundStyle(Color(red: 1, green: 0.80, blue: 0.42)).monospacedDigit().fixedSize()
                     }
                     EffectBar(hud: game.hud).padding(.leading, 10)
                     Spacer()
@@ -118,8 +137,8 @@ struct RaceOverlay: View {
                     .padding(.top, 10).accessibilityLabel("Progress")
                 Spacer()
                 HStack(alignment: .firstTextBaseline, spacing: 4) {
-                    Text("\(game.hud.speed)").font(.system(size: 38, weight: .black)).monospacedDigit()
-                    Text("km/h").font(.subheadline.weight(.bold)).opacity(0.85)
+                    Text("\(game.hud.speed)").font(.system(size: 38, weight: .black)).monospacedDigit().fixedSize()
+                    Text("km/h").font(.subheadline.weight(.bold)).fixedSize().opacity(0.85)
                 }
             }.allowsHitTesting(false)
             #if os(iOS)
@@ -134,9 +153,10 @@ struct RaceOverlay: View {
             }
             #endif
             if game.phase == .countdown {
-                Text(game.hud.count > 0 ? "\(game.hud.count)" : "Go!").font(.system(size: 120, weight: .black)).contentTransition(.numericText()).allowsHitTesting(false)
+                Text(game.hud.count > 0 ? "\(game.hud.count)" : "Go!").font(.system(size: 120, weight: .black)).contentTransition(.numericText()).fixedSize().allowsHitTesting(false)
             } else if let m = game.message {
-                Text(m).font(.system(size: 72, weight: .black)).transition(.scale.combined(with: .opacity)).allowsHitTesting(false)
+                // A new identity per message: otherwise new words are squeezed into the old one's animating frame.
+                Headline(m, size: 72).accessibilityIdentifier("message").id(m).transition(.scale.combined(with: .opacity)).allowsHitTesting(false)
             }
         }
         .foregroundStyle(.white).shadow(color: .ink.opacity(0.5), radius: 6, y: 1)
@@ -167,7 +187,7 @@ struct HoldButton: View {
     let icon: String, label: String, changed: (Bool) -> Void
     @State private var down = false
     var body: some View {
-        VStack(spacing: 3) { Image(systemName: icon).font(.title2); Text(label).font(.caption2.weight(.bold)) }
+        VStack(spacing: 3) { Image(systemName: icon).font(.title2); Text(label).font(.caption2.weight(.bold)).fixedSize() }
             .frame(width: 78, height: 78).contentShape(.circle)
             .glassEffect(down ? .regular.tint(.coral.opacity(0.8)) : .regular.tint(.ink.opacity(0.5)), in: .circle).scaleEffect(down ? 0.92 : 1)
             .gesture(DragGesture(minimumDistance: 0).onChanged { _ in if !down { down = true; changed(true) } }.onEnded { _ in down = false; changed(false) })
@@ -179,18 +199,18 @@ struct HoldButton: View {
 
 struct TutorialOverlay: View {
     @AppStorage("steering") private var steering = SteeringMode.touch
-    let done: () -> Void
+    let character: Character, button: String, icon: String, done: () -> Void
     private struct Tip: Identifiable { let icon: String, title: String, text: String; var id: String { title } }
     private var tips: [Tip] {
         #if os(iOS)
         let steer = steering == .touch ? Tip(icon: "hand.draw.fill", title: "Steer", text: "Drag left or right on the left side of the screen.")
             : Tip(icon: "iphone.landscape", title: "Steer", text: "Turn your device like a steering wheel.")
         return [steer, Tip(icon: "hand.tap.fill", title: "Jump", text: "Tap to hop, or flick up. Hold, then let go, to jump higher."),
-                Tip(icon: "arrow.trianglehead.2.clockwise.rotate.90", title: "Tricks", text: "Flick any way in the air. Land it cleanly for a speed boost!"),
+                Tip(icon: "arrow.trianglehead.2.clockwise.rotate.90", title: "Tricks", text: "Flick any way in the air, or tap for the \(character.signature.lowercased()). Land it for a speed boost!"),
                 Tip(icon: "wind", title: "Paddle & brake", text: "Paddle gets you moving when you're slow. Brake for tight turns.")]
         #else
         return [Tip(icon: "arrow.left.and.right", title: "Steer", text: "Arrow keys, or A and D."), Tip(icon: "space", title: "Jump", text: "Space to hop. Hold, then let go, to jump higher."),
-                Tip(icon: "arrow.trianglehead.2.clockwise.rotate.90", title: "Tricks", text: "In the air: Up or Down to flip, Q or E to spin. Land cleanly for a boost!"),
+                Tip(icon: "arrow.trianglehead.2.clockwise.rotate.90", title: "Tricks", text: "In the air: Up or Down to flip, Q or E to spin, Space for the \(character.signature.lowercased()). Land it for a boost!"),
                 Tip(icon: "arrow.up.and.down", title: "Paddle & brake", text: "Up to get moving when you're slow. Down to brake.")]
         #endif
     }
@@ -201,12 +221,12 @@ struct TutorialOverlay: View {
                 ForEach(tips) { tip in
                     VStack(spacing: 8) {
                         Image(systemName: tip.icon).font(.system(size: 30, weight: .bold)).frame(height: 38).foregroundStyle(Color(red: 1, green: 0.80, blue: 0.42))
-                        Text(tip.title).font(.headline)
-                        Text(tip.text).font(.subheadline).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+                        Text(tip.title).font(.headline).multilineTextAlignment(.center).wraps()
+                        Text(tip.text).font(.subheadline).multilineTextAlignment(.center).wraps()
                     }.frame(maxWidth: 170).accessibilityElement(children: .combine)
                 }
             }
-            PrimaryButton(title: "Let's go", icon: "flag.checkered", action: done).keyboardShortcut(.defaultAction).accessibilityIdentifier("letsgo")
+            PrimaryButton(title: button, icon: icon, action: done).keyboardShortcut(.defaultAction).accessibilityIdentifier("letsgo")
         }
         .foregroundStyle(.white).padding(24)
         .background(Color.ink.opacity(0.62), in: .rect(cornerRadius: 32)).glassEffect(.regular, in: .rect(cornerRadius: 32))
@@ -226,6 +246,7 @@ private struct Panel<Content: View>: View {
 struct PauseOverlay: View {
     let game: Game
     @Binding var settings: Bool
+    @Binding var help: Bool
     var body: some View {
         Panel {
             Text("Paused").font(.largeTitle.weight(.black))
@@ -235,6 +256,7 @@ struct PauseOverlay: View {
                 SecondaryButton(title: "Back to the run", icon: "arrow.uturn.up") { game.returnToRun() }
             }
             HStack {
+                SecondaryButton(title: "How to play", icon: "questionmark.circle.fill") { help = true }.accessibilityIdentifier("howto")
                 SecondaryButton(title: "Settings", icon: "gearshape.fill") { settings = true }
                 SecondaryButton(title: "Quit", icon: "xmark") { game.quit() }
             }
@@ -248,19 +270,20 @@ struct ResultOverlay: View {
         HStack {
             Spacer()
             Panel {
-                Text(result.isBest ? "New best!" : "Finished").font(.title2.weight(.bold)).foregroundStyle(result.isBest ? Color(red: 1, green: 0.8, blue: 0.42) : .white)
-                Text(result.time.raceTime).font(.system(size: 50, weight: .black)).monospacedDigit().accessibilityIdentifier("result")
-                HStack(spacing: 18) {
-                    Label("\(result.fish) of \(game.totalFish)", systemImage: "fish.fill")
-                    if result.tricks > 0 { Label("\(result.tricks) tricks", systemImage: "sparkles") }
-                    if !result.isBest, let b = result.best { Label(b.raceTime, systemImage: "trophy.fill") }
-                }.font(.headline).monospacedDigit()
+                Text(result.isBest ? "New best!" : "Finished").font(.title2.weight(.bold)).fixedSize().foregroundStyle(result.isBest ? Color(red: 1, green: 0.8, blue: 0.42) : .white)
+                Text(result.time.raceTime).font(.system(size: 50, weight: .black)).monospacedDigit().fixedSize().accessibilityIdentifier("result")
+                ViewThatFits(in: .horizontal) { HStack(spacing: 18) { facts }; VStack(spacing: 6) { facts } }.font(.headline).monospacedDigit()
                 HStack {
                     PrimaryButton(title: "Again", icon: "arrow.counterclockwise") { game.start() }.keyboardShortcut(.defaultAction)
                     SecondaryButton(title: "Menu", icon: "house.fill") { game.quit() }
                 }
             }.frame(maxWidth: 440)
         }
+    }
+    @ViewBuilder private var facts: some View {
+        Label("\(result.fish) of \(game.totalFish)", systemImage: "fish.fill").fixedSize()
+        if result.tricks > 0 { Label(result.tricks == 1 ? "1 trick" : "\(result.tricks) tricks", systemImage: "sparkles").fixedSize() }
+        if !result.isBest, let b = result.best { Label(b.raceTime, systemImage: "trophy.fill").fixedSize() }
     }
 }
 
@@ -278,11 +301,11 @@ struct SettingsView: View {
                 } footer: {
                     Text(steering == .tilt ? "Turn the device like a steering wheel. The angle you hold when a race starts counts as straight." : "Drag on the left half of the screen to steer.")
                 }
-                Section("Controls") { Text("Tap to hop. Hold, then let go, for a bigger jump."); Text("Flick up to jump. In the air, flick up or down to flip, left or right to spin."); Text("Paddle works up to about 40 km/h.") }
+                Section("Controls") { Text("Tap to hop. Hold, then let go, for a bigger jump."); Text("Flick up to jump. In the air, flick up or down to flip, left or right to spin, or tap for your racer's own move."); Text("Paddle works up to about 40 km/h.") }
                 #endif
                 Section("Keyboard") {
                     LabeledContent("Steer", value: "← →  or  A D"); LabeledContent("Jump (hold for more)", value: "Space")
-                    LabeledContent("Brake / Paddle", value: "↓ ↑  or  S W"); LabeledContent("Tricks in the air", value: "↑ ↓  or  Q E"); LabeledContent("Pause", value: "Esc")
+                    LabeledContent("Brake / Paddle", value: "↓ ↑  or  S W"); LabeledContent("Tricks in the air", value: "↑ ↓  Q E  Space"); LabeledContent("Pause", value: "Esc")
                 }
             }
             .formStyle(.grouped).navigationTitle("Settings")
