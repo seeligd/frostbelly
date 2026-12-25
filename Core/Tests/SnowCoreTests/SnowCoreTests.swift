@@ -227,10 +227,53 @@ final class SnowCoreTests: XCTestCase {
         XCTAssertEqual(r.state.fishCount, r.collected.filter { $0 }.count)
     }
 
+    /// Seconds for a racer left on the bank, hands off, to slide back onto the run; nil if it never does.
+    private func slideBack(_ c: Course, d: Float, side: Float, speed: Float, handling: Handling = Handling(), heading: Float = 0) -> Float? {
+        let x = c.center(d) + side * (c.halfWidth(d) + 5)
+        var r = Racer(course: c, handling: handling)
+        r.debugPlace(x: x, d: d, y: c.surface(x: x, z: -d).height, speed: speed, toward: x + sin(heading) * 10, at: d + cos(heading) * 10)
+        for i in 0..<(8 * 120) {
+            r.step(RacerInput())
+            if r.events.contains(.respawned) { return nil }
+            if abs(r.state.position.x - c.center(r.state.distance)) < c.halfWidth(r.state.distance) * 0.7 { return Float(i) / 120 }
+        }
+        return nil
+    }
+
+    func testBanksSlideYouBackIntoTheValley() {
+        var slow: [String] = [], total = 0
+        for (n, places) in [(0, [Float(300), 620]), (1, [200, 560]), (2, [300, 560]), (3, [280, 850])] {
+            let c = Self.courses[n]
+            for d in places { for side in [Float(-1), 1] { for speed in [Float(0), 6, 15, 25] { for h in [Handling.penguin, .walrus] {
+                let t = slideBack(c, d: d, side: side, speed: speed, handling: h); total += 1
+                if t == nil || t! > 5 { slow.append("\(c.spec.name) d \(d) side \(side) speed \(speed): \(t.map { "\($0) s" } ?? "never")") }
+            } } } }
+        }
+        print("BANK slow \(slow.count) of \(total)", slow)
+        // A few starts run straight into the trees; everything else must come back by itself.
+        XCTAssertLessThan(slow.count, total / 12)
+    }
+
+    func testSteeringNeverTurnsYouBackUpTheHill() {
+        for c in Self.courses { for side in [Float(-1), 1] { for steer in [Float(-1), 1] {
+            let d: Float = 300, x = c.center(d) + side * (c.halfWidth(d) + 4)
+            var r = Racer(course: c, handling: .penguin); r.debugPlace(x: x, d: d, y: c.surface(x: x, z: -d).height, speed: 15)
+            var most: Float = 0
+            for _ in 0..<360 { r.step(RacerInput(steer: steer)); if r.events.contains(where: { if case .hitTree = $0 { true } else { false } }) { break }; most = max(most, abs(r.state.heading)) }
+            XCTAssertLessThan(most, 1.8, c.spec.name)
+        } } }
+    }
+
+    /// Both ways on the open run should feel the same.
+    func testSteeringIsEven() {
+        func turned(_ steer: Float) -> Float { var r = moving(); let from = r.state.heading; run(&r, seconds: 0.5) { _ in RacerInput(steer: steer) }; return abs(r.state.heading - from) }
+        XCTAssertEqual(turned(1), turned(-1), accuracy: 0.15)
+    }
+
     func testNothingStandsInAPitOrTheTunnel() {
         for c in Self.courses { for o in c.obstacles {
             XCTAssertNil(c.pitRim(x: o.position.x, z: o.position.z), "\(c.spec.name) obstacle at \(-o.position.z)")
-            if let t = c.tunnelPath(-o.position.z), t.open > 0.5 { XCTAssertGreaterThan(abs(o.position.x - t.x), 4.5, "\(c.spec.name) obstacle in the tunnel at \(-o.position.z)") }
+            if let t = c.tunnelPath(-o.position.z), t.open > 0.05 { XCTAssertGreaterThan(abs(o.position.x - t.x), 3.5 + o.radius, "\(c.spec.name) obstacle in the tunnel at \(-o.position.z)") }
         } }
     }
 

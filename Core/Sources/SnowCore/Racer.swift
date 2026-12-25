@@ -55,6 +55,7 @@ public struct Racer: Sendable {
     /// Paddling pushes hardest from a standstill and fades to nothing at this speed (m/s).
     public static let paddleLimit: Float = 12
     static let trickDuration: Float = 0.62, signatureDuration: Float = 0.85
+    static let noseDrop: Float = 0.20
     static let gravity = SIMD3<Float>(0, -9.81, 0)
 
     public let course: Course, handling: Handling
@@ -168,6 +169,11 @@ public struct Racer: Sendable {
         let speed = simd_length(v)
         var yaw = state.steer * lerp(2.1, 1.25, clamp(speed / 30, 0, 1)) * handling.turn
         if state.braking { yaw *= 1.45 }
+        // You can carve across the hill, but steering alone never turns you round to face back up it.
+        yaw *= turnRoom
+        // On a slope the nose drops towards the fall line, so banks lead back into the valley.
+        let fallLine = atan2(along.x, -along.z), steepness = simd_length(SIMD2(along.x, along.z))
+        yaw += sin(clamp(wrapAngle(fallLine - state.heading), -.pi / 2, .pi / 2)) * steepness * Self.noseDrop * (1 - 0.5 * abs(state.steer))
         state.heading += yaw * dt
         if speed > 1.5 {
             let course = atan2(v.x, -v.z)
@@ -180,14 +186,17 @@ public struct Racer: Sendable {
         var vf = simd_dot(v, fwd), vs = simd_dot(v, side)
         state.slip = vs
         let before = vs
-        vs *= exp(-lerp(4.6, 0.85, ice) * handling.grip * dt)
+        // Edges hold a carve, not your weight: on a steep bank, or barely moving, you slip down sideways.
+        let sideways = abs(simd_dot(along, side))
+        let hold = lerp(1, 0.25, smoothstep(1.2, 4, sideways) * (1 - 0.6 * abs(state.steer))) * lerp(0.15, 1, smoothstep(0, 7, speed))
+        vs *= exp(-lerp(4.6, 0.85, ice) * handling.grip * hold * dt)
         // A clean carve keeps most of its speed.
         if vf > 0 { vf = sqrt(vf * vf + 0.8 * (before * before - vs * vs)) }
         v = fwd * vf + side * vs
 
         let now = simd_length(v)
         if now > 0.01 {
-            var decel = 9.81 * n.y * (lerp(0.035, 0.012, ice) + 0.16 * powder * handling.powder)
+            var decel = 9.81 * n.y * (lerp(0.035, 0.012, ice) + 0.16 * powder * handling.powder * smoothstep(1, 11, now))     // deep snow slows you, but never strands you
             decel += (state.charging ? 0.0030 : 0.0037) * handling.drag * now * now
             if state.braking { decel += lerp(7.5, 2.2, ice) }
             v *= max(0, now - decel * dt) / now
@@ -197,10 +206,15 @@ public struct Racer: Sendable {
         state.velocity = v
     }
 
+    /// How much further steering may turn the racer: all the way downhill, nothing once side-on to the hill.
+    private var turnRoom: Float {
+        state.steer * state.heading > 0 ? 1 - smoothstep(1.05, 1.6, abs(state.heading)) : 1
+    }
+
     private mutating func air(_ dt: Float) {
         state.airTime += dt
         state.slip = 0
-        state.heading = wrapAngle(state.heading + state.steer * 1.0 * dt)
+        state.heading = wrapAngle(state.heading + state.steer * turnRoom * dt)
         var v = state.velocity + Self.gravity * dt
         v += SIMD3(cos(state.heading), 0, sin(state.heading)) * (state.steer * 4.5 * dt)
         v *= 1 - 0.0015 * simd_length(v) * dt
@@ -297,6 +311,8 @@ public struct Racer: Sendable {
         let s = course.ground(x: state.position.x, z: state.position.z, y: state.position.y)
         let gap = state.position.y - s.height
         let vn = simd_dot(state.velocity, s.normal)
+        // Off the groomed run, deep snow swallows bumps that would otherwise keep you hopping and unable to steer.
+        let soft = s.deck ? 0 : course.powder(x: state.position.x, z: state.position.z)
         if state.airborne {
             if gap <= 0 && vn < 0 {
                 if state.airTime > 0.3 { events.append(.landed(-vn)) }
@@ -306,7 +322,7 @@ public struct Racer: Sendable {
                 state.normal = s.normal
                 settleTricks()
             }
-        } else if gap <= 0 || (gap < 0.08 && vn < 0.055) {
+        } else if gap <= 0 || (gap < 0.08 && vn < lerp(0.055, 1.8, soft)) {
             // Small dips and bumps redirect speed instead of eating it.
             let speed = simd_length(state.velocity)
             var v = state.velocity - s.normal * vn
