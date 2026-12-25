@@ -81,6 +81,9 @@ public struct Racer: Sendable {
         state.normal = s.normal
     }
 
+    /// Carries on from a recorded moment. Lets the Android version be checked against this one.
+    public init(course: Course, handling: Handling, from state: RacerState) { self.init(course: course, handling: handling); self.state = state }
+
     public mutating func step(_ input: RacerInput) {
         let dt = Self.dt
         if !state.finished { state.elapsed += dt }

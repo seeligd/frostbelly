@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Best runs and settings move to a new phone. The compiled shader cache belongs to this phone's GPU and stays behind. -->
+<data-extraction-rules>
+    <cloud-backup><include domain="file" path="runs/" /><include domain="sharedpref" path="." /></cloud-backup>
+    <device-transfer><include domain="file" path="runs/" /><include domain="sharedpref" path="." /></device-transfer>
+</data-extraction-rules>

@@ -17,6 +17,7 @@
 		3A44EDA6532C39461AAE9A4B /* Capture.swift in Sources */ = {isa = PBXBuildFile; fileRef = 21C4640793BA8E9CD60F863F /* Capture.swift */; };
 		53DF62141B52BB08FC050F3C /* Audio.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6CBAF6EFDE86008DB9BFEB56 /* Audio.swift */; };
 		54A80DBA86F37C5108611D60 /* GameView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2DBCDCF4BF93794D34506655 /* GameView.swift */; };
+		55BE00C8CE787102637F01E8 /* Export.swift in Sources */ = {isa = PBXBuildFile; fileRef = FF874F350CB7E38369B7C27F /* Export.swift */; };
 		61FC8FA91A306D5899F28733 /* Scenery.swift in Sources */ = {isa = PBXBuildFile; fileRef = 61D4E6A8A2DAB555DA1AA567 /* Scenery.swift */; };
 		73B510F13515C72BDA6ACF52 /* Game.swift in Sources */ = {isa = PBXBuildFile; fileRef = 879C2991BFBAE720C8ED2D1F /* Game.swift */; };
 		83F36A6FE6644921C87E5A70 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 2A408F5906393D946C0FB467 /* Assets.xcassets */; };
@@ -74,6 +75,7 @@
 		E4E07A384E511205FD64F5CC /* GhostStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GhostStore.swift; sourceTree = "<group>"; };
 		F02A85D582C114A10BA0AC02 /* Renderer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Renderer.swift; sourceTree = "<group>"; };
 		F28AB7DC3B50289D9DDA25B3 /* Snowbelly.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Snowbelly.entitlements; sourceTree = "<group>"; };
+		FF874F350CB7E38369B7C27F /* Export.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Export.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -96,6 +98,7 @@
 				223A07DF1AAADDDE51538EA6 /* Bridging.h */,
 				21C4640793BA8E9CD60F863F /* Capture.swift */,
 				DB5B3998D74B60872DD09888 /* Effects.swift */,
+				FF874F350CB7E38369B7C27F /* Export.swift */,
 				879C2991BFBAE720C8ED2D1F /* Game.swift */,
 				2DBCDCF4BF93794D34506655 /* GameView.swift */,
 				E4E07A384E511205FD64F5CC /* GhostStore.swift */,
@@ -269,6 +272,7 @@
 				3A44EDA6532C39461AAE9A4B /* Capture.swift in Sources */,
 				EECAB4E4F930401DB2F07241 /* Characters.swift in Sources */,
 				F22A52B8570577A8EFC6DED0 /* Effects.swift in Sources */,
+				55BE00C8CE787102637F01E8 /* Export.swift in Sources */,
 				73B510F13515C72BDA6ACF52 /* Game.swift in Sources */,
 				54A80DBA86F37C5108611D60 /* GameView.swift in Sources */,
 				A9FE58526758E1B70CE24B3A /* GhostStore.swift in Sources */,

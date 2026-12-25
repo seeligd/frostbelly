@@ -9,6 +9,7 @@ struct SnowbellyApp: App {
 
     init() {
         #if DEBUG
+        Export.runIfRequested()
         Capture.runIfRequested()
         #endif
     }
