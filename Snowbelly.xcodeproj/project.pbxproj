@@ -1,0 +1,546 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		07777EA4045DA676734C2BB4 /* Renderer.swift in Sources */ = {isa = PBXBuildFile; fileRef = F02A85D582C114A10BA0AC02 /* Renderer.swift */; };
+		133D3C730F486820BA095154 /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 145890510BEF63BDE08559F9 /* Theme.swift */; };
+		1E5F3C1D8EEE76F64082ACD8 /* Shaders.metal in Sources */ = {isa = PBXBuildFile; fileRef = 202AA13FE7EA853DFDB48D16 /* Shaders.metal */; };
+		24E9302D66939A8A7597D352 /* MathHelpers.swift in Sources */ = {isa = PBXBuildFile; fileRef = CBFF11948C8E0827131DF680 /* MathHelpers.swift */; };
+		31B6BB1CD1F1C0C6E741C299 /* SnowCore in Frameworks */ = {isa = PBXBuildFile; productRef = E48D97D0553BB83FDC82DB14 /* SnowCore */; };
+		3A44EDA6532C39461AAE9A4B /* Capture.swift in Sources */ = {isa = PBXBuildFile; fileRef = 21C4640793BA8E9CD60F863F /* Capture.swift */; };
+		53DF62141B52BB08FC050F3C /* Audio.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6CBAF6EFDE86008DB9BFEB56 /* Audio.swift */; };
+		54A80DBA86F37C5108611D60 /* GameView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2DBCDCF4BF93794D34506655 /* GameView.swift */; };
+		73B510F13515C72BDA6ACF52 /* Game.swift in Sources */ = {isa = PBXBuildFile; fileRef = 879C2991BFBAE720C8ED2D1F /* Game.swift */; };
+		83F36A6FE6644921C87E5A70 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 2A408F5906393D946C0FB467 /* Assets.xcassets */; };
+		9987BDB70F56E4B79A2FB0B0 /* ControlsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1881DD15570193B842CDB5DB /* ControlsTests.swift */; };
+		A104246B468463D3A55B038C /* Models.swift in Sources */ = {isa = PBXBuildFile; fileRef = B705A4C5CDE5DC705D1AB119 /* Models.swift */; };
+		AEE3AE16A60D87BEB2FC4F12 /* Interface.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0C326C427EDDCEB364DCE6D1 /* Interface.swift */; };
+		B512517D2680E480A0EB3BE9 /* Input.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3C2DEDD167E370DC0C765F1C /* Input.swift */; };
+		C0F268838DA77BF25C63ED12 /* SnowbellyApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 459B44ED74655E76103C103D /* SnowbellyApp.swift */; };
+		EECAB4E4F930401DB2F07241 /* Characters.swift in Sources */ = {isa = PBXBuildFile; fileRef = B46179C75C8AA8A7A4B54E66 /* Characters.swift */; };
+		F22A52B8570577A8EFC6DED0 /* Effects.swift in Sources */ = {isa = PBXBuildFile; fileRef = DB5B3998D74B60872DD09888 /* Effects.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		8775D25202A4B940B82797A1 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 089D8408886D7FA9C9B3CF34 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 3DEF8A5778BF4EE689E96564;
+			remoteInfo = Snowbelly;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXFileReference section */
+		0C326C427EDDCEB364DCE6D1 /* Interface.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Interface.swift; sourceTree = "<group>"; };
+		145890510BEF63BDE08559F9 /* Theme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Theme.swift; sourceTree = "<group>"; };
+		1881DD15570193B842CDB5DB /* ControlsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ControlsTests.swift; sourceTree = "<group>"; };
+		19C2CF414ADFBCA61FADA600 /* SnowbellyUITests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = SnowbellyUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		202AA13FE7EA853DFDB48D16 /* Shaders.metal */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.metal; path = Shaders.metal; sourceTree = "<group>"; };
+		21C4640793BA8E9CD60F863F /* Capture.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Capture.swift; sourceTree = "<group>"; };
+		223A07DF1AAADDDE51538EA6 /* Bridging.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = Bridging.h; sourceTree = "<group>"; };
+		2A408F5906393D946C0FB467 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		2DBCDCF4BF93794D34506655 /* GameView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GameView.swift; sourceTree = "<group>"; };
+		3C2DEDD167E370DC0C765F1C /* Input.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Input.swift; sourceTree = "<group>"; };
+		459B44ED74655E76103C103D /* SnowbellyApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SnowbellyApp.swift; sourceTree = "<group>"; };
+		483CE6674DB0942A55C7F06F /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
+		532795582D246B72DBA96C1E /* Snowbelly.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = Snowbelly.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		619B09C1EE177BD884C22468 /* ShaderTypes.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = ShaderTypes.h; sourceTree = "<group>"; };
+		6CBAF6EFDE86008DB9BFEB56 /* Audio.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Audio.swift; sourceTree = "<group>"; };
+		879C2991BFBAE720C8ED2D1F /* Game.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Game.swift; sourceTree = "<group>"; };
+		9C31B464B70571CF130C2527 /* Core */ = {isa = PBXFileReference; lastKnownFileType = folder; name = Core; path = Core; sourceTree = SOURCE_ROOT; };
+		B46179C75C8AA8A7A4B54E66 /* Characters.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Characters.swift; sourceTree = "<group>"; };
+		B705A4C5CDE5DC705D1AB119 /* Models.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Models.swift; sourceTree = "<group>"; };
+		CBFF11948C8E0827131DF680 /* MathHelpers.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MathHelpers.swift; sourceTree = "<group>"; };
+		DB5B3998D74B60872DD09888 /* Effects.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Effects.swift; sourceTree = "<group>"; };
+		F02A85D582C114A10BA0AC02 /* Renderer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Renderer.swift; sourceTree = "<group>"; };
+		F28AB7DC3B50289D9DDA25B3 /* Snowbelly.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Snowbelly.entitlements; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		15E9C98B4CD1FABBF7B932B4 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				31B6BB1CD1F1C0C6E741C299 /* SnowCore in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		126AE5379CBD3711DF82ABE0 /* App */ = {
+			isa = PBXGroup;
+			children = (
+				2A408F5906393D946C0FB467 /* Assets.xcassets */,
+				6CBAF6EFDE86008DB9BFEB56 /* Audio.swift */,
+				223A07DF1AAADDDE51538EA6 /* Bridging.h */,
+				21C4640793BA8E9CD60F863F /* Capture.swift */,
+				DB5B3998D74B60872DD09888 /* Effects.swift */,
+				879C2991BFBAE720C8ED2D1F /* Game.swift */,
+				2DBCDCF4BF93794D34506655 /* GameView.swift */,
+				483CE6674DB0942A55C7F06F /* Info.plist */,
+				3C2DEDD167E370DC0C765F1C /* Input.swift */,
+				0C326C427EDDCEB364DCE6D1 /* Interface.swift */,
+				F28AB7DC3B50289D9DDA25B3 /* Snowbelly.entitlements */,
+				459B44ED74655E76103C103D /* SnowbellyApp.swift */,
+				9939FAEFA31E47F1D399DE44 /* Render */,
+			);
+			path = App;
+			sourceTree = "<group>";
+		};
+		49FAA5336EC5781C0620AF9F = {
+			isa = PBXGroup;
+			children = (
+				126AE5379CBD3711DF82ABE0 /* App */,
+				FC221097137E3B09B653A290 /* Packages */,
+				9776FD58D7E21DF032DF062B /* UITests */,
+				BBBF56C3FB082EF13A7AA4EA /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		9776FD58D7E21DF032DF062B /* UITests */ = {
+			isa = PBXGroup;
+			children = (
+				1881DD15570193B842CDB5DB /* ControlsTests.swift */,
+			);
+			path = UITests;
+			sourceTree = "<group>";
+		};
+		9939FAEFA31E47F1D399DE44 /* Render */ = {
+			isa = PBXGroup;
+			children = (
+				B46179C75C8AA8A7A4B54E66 /* Characters.swift */,
+				CBFF11948C8E0827131DF680 /* MathHelpers.swift */,
+				B705A4C5CDE5DC705D1AB119 /* Models.swift */,
+				F02A85D582C114A10BA0AC02 /* Renderer.swift */,
+				202AA13FE7EA853DFDB48D16 /* Shaders.metal */,
+				619B09C1EE177BD884C22468 /* ShaderTypes.h */,
+				145890510BEF63BDE08559F9 /* Theme.swift */,
+			);
+			path = Render;
+			sourceTree = "<group>";
+		};
+		BBBF56C3FB082EF13A7AA4EA /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				532795582D246B72DBA96C1E /* Snowbelly.app */,
+				19C2CF414ADFBCA61FADA600 /* SnowbellyUITests.xctest */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		FC221097137E3B09B653A290 /* Packages */ = {
+			isa = PBXGroup;
+			children = (
+				9C31B464B70571CF130C2527 /* Core */,
+			);
+			name = Packages;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		3DEF8A5778BF4EE689E96564 /* Snowbelly */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 008239F4B5F29C13FC288AE2 /* Build configuration list for PBXNativeTarget "Snowbelly" */;
+			buildPhases = (
+				96750D38933EBF47059AED42 /* Sources */,
+				9FBDA1DD015B19D17FACCF87 /* Resources */,
+				15E9C98B4CD1FABBF7B932B4 /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = Snowbelly;
+			packageProductDependencies = (
+				E48D97D0553BB83FDC82DB14 /* SnowCore */,
+			);
+			productName = Snowbelly;
+			productReference = 532795582D246B72DBA96C1E /* Snowbelly.app */;
+			productType = "com.apple.product-type.application";
+		};
+		C661B3D1CC3A45C0EF110E53 /* SnowbellyUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 5D759212128E17A277121465 /* Build configuration list for PBXNativeTarget "SnowbellyUITests" */;
+			buildPhases = (
+				E280231D0F95A5D02690AB92 /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				F3A896ECDE934DD905F73ACD /* PBXTargetDependency */,
+			);
+			name = SnowbellyUITests;
+			packageProductDependencies = (
+			);
+			productName = SnowbellyUITests;
+			productReference = 19C2CF414ADFBCA61FADA600 /* SnowbellyUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		089D8408886D7FA9C9B3CF34 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 1600;
+				TargetAttributes = {
+					3DEF8A5778BF4EE689E96564 = {
+						DevelopmentTeam = VPJ67Y6LD9;
+						ProvisioningStyle = Automatic;
+					};
+					C661B3D1CC3A45C0EF110E53 = {
+						DevelopmentTeam = VPJ67Y6LD9;
+						ProvisioningStyle = Automatic;
+						TestTargetID = 3DEF8A5778BF4EE689E96564;
+					};
+				};
+			};
+			buildConfigurationList = C37A4158C339E58C2AB5AC13 /* Build configuration list for PBXProject "Snowbelly" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				Base,
+				en,
+			);
+			mainGroup = 49FAA5336EC5781C0620AF9F;
+			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				86ED71031D9C3BCF6C0B07F7 /* XCLocalSwiftPackageReference "Core" */,
+			);
+			preferredProjectObjectVersion = 77;
+			productRefGroup = BBBF56C3FB082EF13A7AA4EA /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				3DEF8A5778BF4EE689E96564 /* Snowbelly */,
+				C661B3D1CC3A45C0EF110E53 /* SnowbellyUITests */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		9FBDA1DD015B19D17FACCF87 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				83F36A6FE6644921C87E5A70 /* Assets.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		96750D38933EBF47059AED42 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				53DF62141B52BB08FC050F3C /* Audio.swift in Sources */,
+				3A44EDA6532C39461AAE9A4B /* Capture.swift in Sources */,
+				EECAB4E4F930401DB2F07241 /* Characters.swift in Sources */,
+				F22A52B8570577A8EFC6DED0 /* Effects.swift in Sources */,
+				73B510F13515C72BDA6ACF52 /* Game.swift in Sources */,
+				54A80DBA86F37C5108611D60 /* GameView.swift in Sources */,
+				B512517D2680E480A0EB3BE9 /* Input.swift in Sources */,
+				AEE3AE16A60D87BEB2FC4F12 /* Interface.swift in Sources */,
+				24E9302D66939A8A7597D352 /* MathHelpers.swift in Sources */,
+				A104246B468463D3A55B038C /* Models.swift in Sources */,
+				07777EA4045DA676734C2BB4 /* Renderer.swift in Sources */,
+				1E5F3C1D8EEE76F64082ACD8 /* Shaders.metal in Sources */,
+				C0F268838DA77BF25C63ED12 /* SnowbellyApp.swift in Sources */,
+				133D3C730F486820BA095154 /* Theme.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		E280231D0F95A5D02690AB92 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				9987BDB70F56E4B79A2FB0B0 /* ControlsTests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		F3A896ECDE934DD905F73ACD /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 3DEF8A5778BF4EE689E96564 /* Snowbelly */;
+			targetProxy = 8775D25202A4B940B82797A1 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		3EE25919A8A97BA939E5B370 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				"CODE_SIGN_ENTITLEMENTS[sdk=macosx*]" = App/Snowbelly.entitlements;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				ENABLE_HARDENED_RUNTIME = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = App/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MTL_FAST_MATH = YES;
+				MTL_HEADER_SEARCH_PATHS = "$(SRCROOT)/App/Render";
+				PRODUCT_BUNDLE_IDENTIFIER = net.dseelig.snowbelly;
+				SDKROOT = auto;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator macosx";
+				SUPPORTS_MACCATALYST = NO;
+				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;
+				SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD = YES;
+				SWIFT_OBJC_BRIDGING_HEADER = App/Bridging.h;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		7D18711D2754957723CF9C5A /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = net.dseelig.snowbelly.uitests;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = Snowbelly;
+			};
+			name = Debug;
+		};
+		A296D9A2D606D392175D1E9F /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				"CODE_SIGN_ENTITLEMENTS[sdk=macosx*]" = App/Snowbelly.entitlements;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				ENABLE_HARDENED_RUNTIME = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = App/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MTL_FAST_MATH = YES;
+				MTL_HEADER_SEARCH_PATHS = "$(SRCROOT)/App/Render";
+				PRODUCT_BUNDLE_IDENTIFIER = net.dseelig.snowbelly;
+				SDKROOT = auto;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator macosx";
+				SUPPORTS_MACCATALYST = NO;
+				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;
+				SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD = YES;
+				SWIFT_OBJC_BRIDGING_HEADER = App/Bridging.h;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		DC91598C42F10406C4A8B814 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				CODE_SIGN_STYLE = Automatic;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 3;
+				DEAD_CODE_STRIPPING = YES;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				DEVELOPMENT_TEAM = VPJ67Y6LD9;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"$(inherited)",
+					"DEBUG=1",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 27.0;
+				MACOSX_DEPLOYMENT_TARGET = 27.0;
+				MARKETING_VERSION = 0.2.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		E9C56CAADC732A7E7D1F527F /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = net.dseelig.snowbelly.uitests;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = Snowbelly;
+			};
+			name = Release;
+		};
+		FA21427019EAD803A3314D49 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				CODE_SIGN_STYLE = Automatic;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 3;
+				DEAD_CODE_STRIPPING = YES;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				DEVELOPMENT_TEAM = VPJ67Y6LD9;
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 27.0;
+				MACOSX_DEPLOYMENT_TARGET = 27.0;
+				MARKETING_VERSION = 0.2.0;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		008239F4B5F29C13FC288AE2 /* Build configuration list for PBXNativeTarget "Snowbelly" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				3EE25919A8A97BA939E5B370 /* Debug */,
+				A296D9A2D606D392175D1E9F /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		5D759212128E17A277121465 /* Build configuration list for PBXNativeTarget "SnowbellyUITests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				7D18711D2754957723CF9C5A /* Debug */,
+				E9C56CAADC732A7E7D1F527F /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		C37A4158C339E58C2AB5AC13 /* Build configuration list for PBXProject "Snowbelly" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				DC91598C42F10406C4A8B814 /* Debug */,
+				FA21427019EAD803A3314D49 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+/* End XCConfigurationList section */
+
+/* Begin XCLocalSwiftPackageReference section */
+		86ED71031D9C3BCF6C0B07F7 /* XCLocalSwiftPackageReference "Core" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = Core;
+		};
+/* End XCLocalSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		E48D97D0553BB83FDC82DB14 /* SnowCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = SnowCore;
+		};
+/* End XCSwiftPackageProductDependency section */
+	};
+	rootObject = 089D8408886D7FA9C9B3CF34 /* Project object */;
+}

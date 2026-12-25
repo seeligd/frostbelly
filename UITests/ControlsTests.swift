@@ -1,0 +1,29 @@
+import XCTest
+
+final class ControlsTests: XCTestCase {
+    private func shot(_ name: String) {
+        let a = XCTAttachment(screenshot: XCUIScreen.main.screenshot()); a.name = name; a.lifetime = .keepAlways; add(a)
+    }
+
+    func testFirstRaceShowsTutorialThenTouchControlsWork() {
+        let app = XCUIApplication(); app.launchArguments = ["-seenTutorial", "NO"]; app.launch()
+        XCTAssertTrue(app.buttons["race"].waitForExistence(timeout: 20)); shot("title"); app.buttons["Capybara"].tap(); app.buttons["race"].tap()
+        XCTAssertTrue(app.buttons["letsgo"].waitForExistence(timeout: 5)); shot("tutorial")
+        app.buttons["letsgo"].tap()
+        let time = app.staticTexts["time"]; XCTAssertTrue(time.waitForExistence(timeout: 5))
+        sleep(5); XCTAssertNotEqual(time.label, "0:00.00"); shot("racing")
+        let left = app.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.6))
+        left.press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.6)), withVelocity: .fast, thenHoldForDuration: 0.6); shot("steered")
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.7, dy: 0.45)).press(forDuration: 0.7); shot("jumped")
+        let mid = CGVector(dx: 0.7, dy: 0.6)
+        app.coordinate(withNormalizedOffset: mid).press(forDuration: 0.01, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.7, dy: 0.25)), withVelocity: .fast, thenHoldForDuration: 0); shot("flicked")
+        app.buttons["pause"].tap(); XCTAssertTrue(app.buttons["Resume"].waitForExistence(timeout: 3)); shot("paused")
+    }
+
+    func testChoosingACourseLoadsIt() {
+        let app = XCUIApplication(); app.launchArguments = ["-seenTutorial", "YES", "-course", "first-light"]; app.launch()
+        XCTAssertTrue(app.buttons["course"].waitForExistence(timeout: 20)); app.buttons["course"].tap(); shot("menu")
+        app.buttons["Powder Meadow (Easy)"].tap()
+        XCTAssertTrue(app.buttons["race"].waitForExistence(timeout: 10))
+    }
+}

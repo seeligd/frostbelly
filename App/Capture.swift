@@ -1,0 +1,75 @@
+#if DEBUG
+import CoreGraphics
+import ImageIO
+import Metal
+import simd
+import SnowCore
+import UniformTypeIdentifiers
+
+/// Developer tool: `Snowbelly --capture 2,8,14 [--size 1600x740]` races on autopilot,
+/// saves a PNG at each time and prints GPU timings.
+enum Capture {
+    @MainActor static func runIfRequested() {
+        let args = CommandLine.arguments
+        guard let i = args.firstIndex(of: "--capture"), i + 1 < args.count else { return }
+        let times = args[i + 1].split(separator: ",").compactMap { Float($0) }
+        var w = 1600, h = 740
+        if let s = args.firstIndex(of: "--size"), s + 1 < args.count { let p = args[s + 1].split(separator: "x").compactMap { Int($0) }; if p.count == 2 { (w, h) = (p[0], p[1]) } }
+        do { try run(times, w, h, title: args.contains("--title")) } catch { print("capture failed: \(error)"); exit(1) }
+        exit(0)
+    }
+
+    @MainActor private static func run(_ times: [Float], _ w: Int, _ h: Int, title: Bool) throws {
+        let args = CommandLine.arguments, clock = ContinuousClock(), begin = clock.now
+        let course = Course(spec: Courses.all[args.firstIndex(of: "--course").flatMap { Int(args[$0 + 1]) } ?? 1]); print("course", clock.now - begin)
+        let renderer = try Renderer(device: MTLCreateSystemDefaultDevice()!, course: course); print("loaded", clock.now - begin)
+        renderer.dynamicResolution = false
+        let game = Game(course: course, input: InputController(), audio: nil)
+        game.forceAutopilot = true
+        if let c = CommandLine.arguments.firstIndex(of: "--character"), let n = Int(CommandLine.arguments[c + 1]), let who = Character(rawValue: n) { game.preview(who) }
+        if CommandLine.arguments.contains("--icon") {
+            game.cameraOverride = { s in
+                let f = RacerState.direction(s.heading), r = V3(cos(s.heading), 0, sin(s.heading)), eye = s.position + f * 2.35 + r * 1.35 + V3(0, 0.50, 0)
+                return (eye, simd_normalize(s.position + f * 0.10 - r * 0.04 + V3(0, 0.52, 0) - eye), 0.56)
+            }
+        }
+        if let k = args.firstIndex(of: "--power"), let n = Int(args[k + 1]) {
+            let p = course.powerUps[n].position
+            game.cameraOverride = { _ in (p + V3(0.8, 0.5, 3.4), simd_normalize(V3(-0.8, -0.4, -3.4)), 0.7) }
+        }
+        if CommandLine.arguments.contains("--slalom") {
+            let pilot = Autopilot()
+            game.script = { s in
+                var i = pilot.input(for: s, on: course, collected: [Bool](repeating: true, count: course.fish.count))
+                if s.elapsed > 2 { i.steer = clamp(i.steer * 0.6 + sin(s.elapsed * 2.4) * 1.1, -1, 1) }
+                i.jump = s.elapsed.truncatingRemainder(dividingBy: 5) > 4.4
+                return i
+            }
+        }
+        if !title { game.start() }
+        let d = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: Renderer.outputFormat, width: w, height: h, mipmapped: false)
+        d.usage = [.renderTarget]; d.storageMode = .shared
+        let target = renderer.device.makeTexture(descriptor: d)!
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("capture"); try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        var t: Float = title ? 0 : -3.2, pending = times.sorted(), cpu: [Double] = []
+        while let next = pending.first {
+            let start = clock.now
+            let scene = game.frame(1 / 30); t += 1 / 30
+            let shoot = t >= next
+            renderer.draw(scene, size: CGSize(width: w, height: h), output: { (target, nil) }, wait: shoot)
+            let c = (clock.now - start).components; if !shoot { cpu.append(Double(c.attoseconds) / 1e15) }
+            guard shoot else { continue }
+            pending.removeFirst()
+            var bytes = [UInt8](repeating: 0, count: w * h * 4)
+            target.getBytes(&bytes, bytesPerRow: w * 4, from: MTLRegionMake2D(0, 0, w, h), mipmapLevel: 0)
+            let ctx = CGContext(data: &bytes, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4, space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                                bitmapInfo: CGImageAlphaInfo.noneSkipFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue)!
+            let url = dir.appendingPathComponent(String(format: "%@%05.1f.png", CommandLine.arguments.contains("--slalom") ? "s" : CommandLine.arguments.contains("--icon") ? "i" : title ? "t" : "", next))
+            let out = CGImageDestinationCreateWithURL(url as CFURL, UTType.png.identifier as CFString, 1, nil)!
+            CGImageDestinationAddImage(out, ctx.makeImage()!, nil); CGImageDestinationFinalize(out)
+            print(url.path, String(format: "gpu %.2f ms  speed %d km/h", renderer.gpuMilliseconds, game.hud.speed))
+        }
+        cpu.sort(); if !cpu.isEmpty { print(String(format: "frame loop median %.2f ms, p95 %.2f ms (includes waiting for the GPU)", cpu[cpu.count / 2], cpu[cpu.count * 95 / 100])) }
+    }
+}
+#endif

@@ -1,0 +1,13 @@
+build/
+.build/
+DerivedData/
+.DS_Store
+xcuserdata/
+*.xcuserstate
+*.xcresult/
+*.xcarchive/
+*.ipa
+*.pkg
+*.local.env
+AuthKey_*.p8
+__pycache__/

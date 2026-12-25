@@ -1,0 +1,295 @@
+import SnowCore
+import SwiftUI
+
+extension Float {
+    var raceTime: String { String(format: "%d:%05.2f", Int(self) / 60, truncatingRemainder(dividingBy: 60)) }
+}
+
+private extension Color {
+    static let coral = Color(red: 1.0, green: 0.36, blue: 0.22), ink = Color(red: 0.03, green: 0.12, blue: 0.20)
+}
+
+struct GameScreen: View {
+    let host: GameHost, loading: Bool, pickCourse: (String) -> Void
+    @State private var showSettings = false
+    @Environment(\.scenePhase) private var scenePhase
+    private var game: Game { host.game }
+
+    var body: some View {
+        ZStack {
+            MetalGameView(host: host).ignoresSafeArea()
+            switch game.phase {
+            case .title: TitleOverlay(game: game, settings: $showSettings, loading: loading, pickCourse: pickCourse)
+            case .tutorial: TutorialOverlay { game.finishTutorial() }
+            case .countdown, .racing: RaceOverlay(game: game)
+            case .paused: PauseOverlay(game: game, settings: $showSettings)
+            case .finished: if let r = game.result { ResultOverlay(game: game, result: r) }
+            }
+        }
+        .animation(.snappy, value: game.phase)
+        .fontDesign(.rounded)
+        .sheet(isPresented: $showSettings) { SettingsView() }
+        .onChange(of: scenePhase) { _, p in
+            if p == .active { game.audio?.start() } else { game.pause(); game.audio?.stop() }
+        }
+        #if os(iOS)
+        .statusBarHidden().persistentSystemOverlays(.hidden)
+        #endif
+    }
+}
+
+struct PrimaryButton: View {
+    let title: String, icon: String, action: () -> Void
+    var body: some View {
+        Button(action: action) {
+            Label(title, systemImage: icon).font(.title3.weight(.bold)).padding(.horizontal, 26).padding(.vertical, 14)
+                .foregroundStyle(.white).background(Color.coral.gradient, in: .capsule)
+        }.buttonStyle(.plain).shadow(color: .coral.opacity(0.4), radius: 14, y: 5)
+    }
+}
+struct SecondaryButton: View {
+    let title: String, icon: String, action: () -> Void
+    var body: some View {
+        Button(action: action) {
+            Label(title, systemImage: icon).font(.headline).padding(.horizontal, 20).padding(.vertical, 13).foregroundStyle(.white).contentShape(.capsule)
+        }.buttonStyle(.plain).glassEffect(.regular.tint(.ink.opacity(0.55)).interactive(), in: .capsule)
+    }
+}
+
+struct TitleOverlay: View {
+    let game: Game
+    @Binding var settings: Bool
+    let loading: Bool, pickCourse: (String) -> Void
+    var body: some View {
+        VStack(alignment: .leading, spacing: 11) {
+            Spacer()
+            Text("Snowbelly Racer").font(.system(size: 60, weight: .black)).foregroundStyle(.white).shadow(color: .ink.opacity(0.55), radius: 16, y: 4)
+                .minimumScaleFactor(0.6).lineLimit(1)
+            HStack(spacing: 12) {
+                Menu {
+                    ForEach(Courses.all, id: \.id) { c in Button("\(c.name) (\(c.level))") { if c.id != game.course.spec.id { pickCourse(c.id) } } }
+                } label: {
+                    HStack(spacing: 8) {
+                        Image(systemName: "mountain.2.fill"); Text(game.course.spec.name); Text(game.course.spec.level).opacity(0.75)
+                        if loading { ProgressView().tint(.white).controlSize(.small) } else { Image(systemName: "chevron.up.chevron.down").font(.footnote.weight(.bold)) }
+                    }.font(.headline).padding(.horizontal, 16).padding(.vertical, 11).foregroundStyle(.white).contentShape(.capsule)
+                }.menuOrder(.fixed).buttonStyle(.plain).glassEffect(.regular.tint(.ink.opacity(0.55)).interactive(), in: .capsule).accessibilityIdentifier("course")
+                if let b = game.best { Label(b.raceTime, systemImage: "trophy.fill").font(.headline).monospacedDigit().foregroundStyle(.white).shadow(color: .ink.opacity(0.6), radius: 6) }
+            }
+            HStack(spacing: 6) {
+                ForEach(Character.allCases) { c in
+                    Button { game.choose(c) } label: {
+                        Text(c.name).font(.headline).padding(.horizontal, 16).padding(.vertical, 9)
+                            .foregroundStyle(game.character == c ? Color.ink : .white)
+                            .background(game.character == c ? Color.white : .clear, in: .capsule).contentShape(.capsule)
+                    }.buttonStyle(.plain).accessibilityAddTraits(game.character == c ? .isSelected : [])
+                }
+            }.padding(4).glassEffect(.regular.tint(.ink.opacity(0.55)), in: .capsule).animation(.snappy, value: game.character)
+            HStack(spacing: 12) {
+                PrimaryButton(title: "Race", icon: "flag.checkered") { game.start() }.keyboardShortcut(.defaultAction).accessibilityIdentifier("race")
+                SecondaryButton(title: "Settings", icon: "gearshape.fill") { settings = true }
+            }.padding(.top, 4)
+        }
+        .padding(28).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
+        .background(LinearGradient(colors: [.ink.opacity(0.55), .clear], startPoint: .bottomLeading, endPoint: .center).ignoresSafeArea().allowsHitTesting(false))
+    }
+}
+
+struct RaceOverlay: View {
+    let game: Game
+    var body: some View {
+        ZStack {
+            VStack {
+                HStack(alignment: .top) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(game.hud.time.raceTime).font(.system(size: 30, weight: .heavy)).monospacedDigit().accessibilityIdentifier("time")
+                        Label("\(game.hud.fish)", systemImage: "fish.fill").font(.title3.weight(.bold)).foregroundStyle(Color(red: 1, green: 0.80, blue: 0.42)).monospacedDigit()
+                    }
+                    EffectBar(hud: game.hud).padding(.leading, 10)
+                    Spacer()
+                    Button { game.pause() } label: { Image(systemName: "pause.fill").font(.title3).frame(width: 46, height: 46).contentShape(.circle) }
+                        .buttonStyle(.plain).glassEffect(.regular.tint(.ink.opacity(0.55)).interactive(), in: .circle).accessibilityLabel("Pause").accessibilityIdentifier("pause")
+                }
+                Spacer()
+            }
+            VStack {
+                Capsule().fill(.white.opacity(0.28)).frame(width: 240, height: 6)
+                    .overlay(alignment: .leading) { Capsule().fill(.white).frame(width: max(6, 240 * CGFloat(game.hud.progress))) }
+                    .padding(.top, 10).accessibilityLabel("Progress")
+                Spacer()
+                HStack(alignment: .firstTextBaseline, spacing: 4) {
+                    Text("\(game.hud.speed)").font(.system(size: 38, weight: .black)).monospacedDigit()
+                    Text("km/h").font(.subheadline.weight(.bold)).opacity(0.85)
+                }
+            }.allowsHitTesting(false)
+            #if os(iOS)
+            VStack {
+                Spacer()
+                HStack(spacing: 14) {
+                    Spacer()
+                    HoldButton(icon: "exclamationmark.octagon.fill", label: "Brake") { game.input.touchBrake = $0 }
+                    HoldButton(icon: "wind", label: "Paddle") { game.input.touchPaddle = $0 }
+                        .opacity(game.hud.canPaddle ? 1 : 0.4).animation(.easeOut(duration: 0.2), value: game.hud.canPaddle)
+                }
+            }
+            #endif
+            if game.phase == .countdown {
+                Text(game.hud.count > 0 ? "\(game.hud.count)" : "Go!").font(.system(size: 120, weight: .black)).contentTransition(.numericText()).allowsHitTesting(false)
+            } else if let m = game.message {
+                Text(m).font(.system(size: 72, weight: .black)).transition(.scale.combined(with: .opacity)).allowsHitTesting(false)
+            }
+        }
+        .foregroundStyle(.white).shadow(color: .ink.opacity(0.5), radius: 6, y: 1)
+        .padding(.horizontal, 22).padding(.vertical, 16)
+        .animation(.snappy, value: game.hud.count).animation(.snappy, value: game.message)
+    }
+}
+
+/// Active power-ups with their time left.
+private struct EffectBar: View {
+    let hud: Game.HUD
+    var body: some View {
+        HStack(spacing: 8) {
+            ring("bolt.fill", hud.boost, 3, .orange); ring("arrow.up", hud.superJump, 9, .green); ring("dot.radiowaves.left.and.right", hud.magnet, 9, .red)
+        }.animation(.snappy, value: [hud.boost > 0, hud.superJump > 0, hud.magnet > 0])
+    }
+    @ViewBuilder private func ring(_ icon: String, _ left: Float, _ full: Float, _ color: Color) -> some View {
+        if left > 0 {
+            Image(systemName: icon).font(.headline).frame(width: 40, height: 40).background(Color.ink.opacity(0.5), in: .circle)
+                .overlay { Circle().trim(from: 0, to: CGFloat(min(1, left / full))).stroke(color, style: StrokeStyle(lineWidth: 4, lineCap: .round)).rotationEffect(.degrees(-90)) }
+                .transition(.scale.combined(with: .opacity))
+        }
+    }
+}
+
+#if os(iOS)
+struct HoldButton: View {
+    let icon: String, label: String, changed: (Bool) -> Void
+    @State private var down = false
+    var body: some View {
+        VStack(spacing: 3) { Image(systemName: icon).font(.title2); Text(label).font(.caption2.weight(.bold)) }
+            .frame(width: 78, height: 78).contentShape(.circle)
+            .glassEffect(down ? .regular.tint(.coral.opacity(0.8)) : .regular.tint(.ink.opacity(0.5)), in: .circle).scaleEffect(down ? 0.92 : 1)
+            .gesture(DragGesture(minimumDistance: 0).onChanged { _ in if !down { down = true; changed(true) } }.onEnded { _ in down = false; changed(false) })
+            .onDisappear { changed(false) }
+            .accessibilityLabel(label).accessibilityAddTraits(.isButton)
+    }
+}
+#endif
+
+struct TutorialOverlay: View {
+    @AppStorage("steering") private var steering = SteeringMode.touch
+    let done: () -> Void
+    private struct Tip: Identifiable { let icon: String, title: String, text: String; var id: String { title } }
+    private var tips: [Tip] {
+        #if os(iOS)
+        let steer = steering == .touch ? Tip(icon: "hand.draw.fill", title: "Steer", text: "Drag left or right on the left side of the screen.")
+            : Tip(icon: "iphone.landscape", title: "Steer", text: "Turn your device like a steering wheel.")
+        return [steer, Tip(icon: "hand.tap.fill", title: "Jump", text: "Tap to hop, or flick up. Hold, then let go, to jump higher."),
+                Tip(icon: "arrow.trianglehead.2.clockwise.rotate.90", title: "Tricks", text: "Flick any way in the air. Land it cleanly for a speed boost!"),
+                Tip(icon: "wind", title: "Paddle & brake", text: "Paddle gets you moving when you're slow. Brake for tight turns.")]
+        #else
+        return [Tip(icon: "arrow.left.and.right", title: "Steer", text: "Arrow keys, or A and D."), Tip(icon: "space", title: "Jump", text: "Space to hop. Hold, then let go, to jump higher."),
+                Tip(icon: "arrow.trianglehead.2.clockwise.rotate.90", title: "Tricks", text: "In the air: Up or Down to flip, Q or E to spin. Land cleanly for a boost!"),
+                Tip(icon: "arrow.up.and.down", title: "Paddle & brake", text: "Up to get moving when you're slow. Down to brake.")]
+        #endif
+    }
+    var body: some View {
+        VStack(spacing: 20) {
+            Text("How to play").font(.largeTitle.weight(.black))
+            HStack(alignment: .top, spacing: 14) {
+                ForEach(tips) { tip in
+                    VStack(spacing: 8) {
+                        Image(systemName: tip.icon).font(.system(size: 30, weight: .bold)).frame(height: 38).foregroundStyle(Color(red: 1, green: 0.80, blue: 0.42))
+                        Text(tip.title).font(.headline)
+                        Text(tip.text).font(.subheadline).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+                    }.frame(maxWidth: 170).accessibilityElement(children: .combine)
+                }
+            }
+            PrimaryButton(title: "Let's go", icon: "flag.checkered", action: done).keyboardShortcut(.defaultAction).accessibilityIdentifier("letsgo")
+        }
+        .foregroundStyle(.white).padding(24)
+        .background(Color.ink.opacity(0.62), in: .rect(cornerRadius: 32)).glassEffect(.regular, in: .rect(cornerRadius: 32))
+        .padding(12).frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+}
+
+private struct Panel<Content: View>: View {
+    @ViewBuilder var content: Content
+    var body: some View {
+        VStack(spacing: 16) { content }.padding(28).foregroundStyle(.white)
+            .background(Color.ink.opacity(0.45), in: .rect(cornerRadius: 32)).glassEffect(.regular, in: .rect(cornerRadius: 32))
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+}
+
+struct PauseOverlay: View {
+    let game: Game
+    @Binding var settings: Bool
+    var body: some View {
+        Panel {
+            Text("Paused").font(.largeTitle.weight(.black))
+            PrimaryButton(title: "Resume", icon: "play.fill") { game.resume() }
+            HStack {
+                SecondaryButton(title: "Restart", icon: "arrow.counterclockwise") { game.start() }
+                SecondaryButton(title: "Back to the run", icon: "arrow.uturn.up") { game.returnToRun() }
+            }
+            HStack {
+                SecondaryButton(title: "Settings", icon: "gearshape.fill") { settings = true }
+                SecondaryButton(title: "Quit", icon: "xmark") { game.quit() }
+            }
+        }
+    }
+}
+
+struct ResultOverlay: View {
+    let game: Game, result: Game.Result
+    var body: some View {
+        HStack {
+            Spacer()
+            Panel {
+                Text(result.isBest ? "New best!" : "Finished").font(.title2.weight(.bold)).foregroundStyle(result.isBest ? Color(red: 1, green: 0.8, blue: 0.42) : .white)
+                Text(result.time.raceTime).font(.system(size: 50, weight: .black)).monospacedDigit().accessibilityIdentifier("result")
+                HStack(spacing: 18) {
+                    Label("\(result.fish) of \(game.totalFish)", systemImage: "fish.fill")
+                    if result.tricks > 0 { Label("\(result.tricks) tricks", systemImage: "sparkles") }
+                    if !result.isBest, let b = result.best { Label(b.raceTime, systemImage: "trophy.fill") }
+                }.font(.headline).monospacedDigit()
+                HStack {
+                    PrimaryButton(title: "Again", icon: "arrow.counterclockwise") { game.start() }.keyboardShortcut(.defaultAction)
+                    SecondaryButton(title: "Menu", icon: "house.fill") { game.quit() }
+                }
+            }.frame(maxWidth: 440)
+        }
+    }
+}
+
+struct SettingsView: View {
+    @AppStorage("steering") private var steering = SteeringMode.touch
+    @AppStorage("sensitivity") private var sensitivity = 1.0
+    @Environment(\.dismiss) private var dismiss
+    var body: some View {
+        NavigationStack {
+            Form {
+                #if os(iOS)
+                Section {
+                    Picker("Steering", selection: $steering) { Text("Touch").tag(SteeringMode.touch); Text("Tilt").tag(SteeringMode.tilt) }.pickerStyle(.segmented)
+                    LabeledContent("Sensitivity") { Slider(value: $sensitivity, in: 0.5...1.8) }
+                } footer: {
+                    Text(steering == .tilt ? "Turn the device like a steering wheel. The angle you hold when a race starts counts as straight." : "Drag on the left half of the screen to steer.")
+                }
+                Section("Controls") { Text("Tap to hop. Hold, then let go, for a bigger jump."); Text("Flick up to jump. In the air, flick up or down to flip, left or right to spin."); Text("Paddle works up to about 40 km/h.") }
+                #endif
+                Section("Keyboard") {
+                    LabeledContent("Steer", value: "← →  or  A D"); LabeledContent("Jump (hold for more)", value: "Space")
+                    LabeledContent("Brake / Paddle", value: "↓ ↑  or  S W"); LabeledContent("Tricks in the air", value: "↑ ↓  or  Q E"); LabeledContent("Pause", value: "Esc")
+                }
+            }
+            .formStyle(.grouped).navigationTitle("Settings")
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
+        }
+        #if os(macOS)
+        .frame(width: 420, height: 300)
+        #endif
+    }
+}

@@ -1,0 +1,57 @@
+name: Snowbelly
+options:
+  deploymentTarget: {iOS: '27.0', macOS: '27.0'}
+packages:
+  SnowCore: {path: Core}
+settings:
+  base:
+    SWIFT_VERSION: '5.0'
+    DEVELOPMENT_TEAM: VPJ67Y6LD9
+    CODE_SIGN_STYLE: Automatic
+    MARKETING_VERSION: '0.2.0'
+    CURRENT_PROJECT_VERSION: '3'
+    DEAD_CODE_STRIPPING: YES
+targets:
+  Snowbelly:
+    type: application
+    supportedDestinations: [iOS, macOS]
+    sources: [App]
+    dependencies: [{package: SnowCore}]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: net.dseelig.snowbelly
+        TARGETED_DEVICE_FAMILY: '1,2'
+        SWIFT_OBJC_BRIDGING_HEADER: App/Bridging.h
+        SWIFT_OPTIMIZATION_LEVEL: -O
+        MTL_FAST_MATH: YES
+        MTL_HEADER_SEARCH_PATHS: $(SRCROOT)/App/Render
+        ENABLE_HARDENED_RUNTIME: YES
+        CODE_SIGN_ENTITLEMENTS[sdk=macosx*]: App/Snowbelly.entitlements
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        GENERATE_INFOPLIST_FILE: YES
+    info:
+      path: App/Info.plist
+      properties:
+        CFBundleDisplayName: Snowbelly
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        LSApplicationCategoryType: public.app-category.racing-games
+        ITSAppUsesNonExemptEncryption: false
+        CADisableMinimumFrameDurationOnPhone: true
+        NSMotionUsageDescription: Tilt your device to steer.
+        UILaunchScreen: {}
+        UIRequiresFullScreen: true
+        UIStatusBarHidden: true
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+        UISupportedInterfaceOrientations~ipad: [UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+        GCSupportsControllerUserInteraction: true
+  SnowbellyUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [UITests]
+    dependencies: [{target: Snowbelly}]
+    settings: {base: {GENERATE_INFOPLIST_FILE: YES, PRODUCT_BUNDLE_IDENTIFIER: net.dseelig.snowbelly.uitests}}
+schemes:
+  Snowbelly:
+    build: {targets: {Snowbelly: all}}
+    test: {targets: [SnowbellyUITests]}
