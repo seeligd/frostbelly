@@ -12,6 +12,8 @@ struct SceneFrame {
     var player = RacerVisual(), others: [RacerVisual] = []
     var speed: Float = 0            // 0...1, drives edge blur
     var flash: Float = 0
+    /// Fish in flight towards the racer: index to position and progress.
+    var pulled: [Int: V4] = [:]
     var collected: [Bool] = [], takenPowers: [Bool] = []
     var stamps: [TrailStamp] = []
     var particles: [ParticleInstance] = []
@@ -380,6 +382,12 @@ final class Renderer {
         let still = [ObjectInstance(positionYaw: .zero, scale: V4(1, 1, 0.5, 0))]
         var fishes: [ObjectInstance] = []
         for (i, f) in course.fish.enumerated() where !(i < s.collected.count && s.collected[i]) {
+            if let p = s.pulled[i] {      // nose first, wriggling, and shrinking as it is swallowed
+                let to = s.racerPosition - p.xyz, k = p.w, size = 1.15 * (1 - 0.55 * smoothstep(0.7, 1, k))
+                let facing = atan2(-to.x, -to.z) + sin(s.time * 34 + f.z) * 0.35, idle = s.time * 2.2 + f.z * 0.3
+                fishes.append(ObjectInstance(positionYaw: V4(p.xyz, idle + wrapAngle(facing - idle) * smoothstep(0, 0.3, k)), scale: V4(size, size, 0.5, 0.95)))
+                continue
+            }
             guard abs(f.z - s.camera.z) < 260, frustum.contains(f, radius: 0.7) else { continue }
             fishes.append(ObjectInstance(positionYaw: V4(f + V3(0, sin(s.time * 2.4 + f.z) * 0.1, 0), s.time * 2.2 + f.z * 0.3), scale: V4(1.15, 1.15, 0.5, 0.75)))
         }

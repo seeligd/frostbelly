@@ -209,6 +209,24 @@ final class SnowCoreTests: XCTestCase {
         }
     }
 
+    func testMagnetReelsFishIn() {
+        let c = Self.courses[0], magnet = c.powerUps.first { $0.kind == .magnet }!
+        var r = Racer(course: c), farthest: Float = 0, arrived = 0, last: [Int: Float] = [:]
+        r.debugPlace(x: magnet.position.x, d: -magnet.position.z - 1, y: magnet.position.y - 0.95, speed: 14)
+        for _ in 0..<(4 * 120) {
+            r.step(RacerInput())
+            for p in r.pulled {
+                let gap = simd_distance(r.position(of: p), r.state.position)
+                if last[p.fish] == nil { farthest = max(farthest, gap) }
+                last[p.fish] = gap
+            }
+            for e in r.events { if case .fish(let i) = e, let gap = last[i] { arrived += 1; XCTAssertLessThan(gap, 2.5, "fish \(i) vanished before reaching the racer") } }
+            r.events = []
+        }
+        XCTAssertGreaterThan(arrived, 3); XCTAssertGreaterThan(farthest, 6)
+        XCTAssertEqual(r.state.fishCount, r.collected.filter { $0 }.count)
+    }
+
     func testNothingStandsInAPitOrTheTunnel() {
         for c in Self.courses { for o in c.obstacles {
             XCTAssertNil(c.pitRim(x: o.position.x, z: o.position.z), "\(c.spec.name) obstacle at \(-o.position.z)")

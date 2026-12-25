@@ -62,6 +62,10 @@ public struct Racer: Sendable {
     public private(set) var collected: [Bool]
     public var events: [RacerEvent] = []
     public private(set) var takenPowers: [Bool]
+    /// Fish the magnet is reeling in.
+    public struct Pulled: Sendable { public var fish: Int, progress: Float = 0 }
+    public private(set) var pulled: [Pulled] = []
+    static let magnetReach: Float = 12, pullTime: Float = 0.5
     private var stuck: Float = 0, queued: Flick?, queueTime: Float = 0, pressedInAir = false, reward: Float = 0
     /// A landed combo only counts for good after a clean moment on the snow.
     static let comboGrace: Float = 1.2
@@ -341,13 +345,33 @@ public struct Racer: Sendable {
     }
 
     private mutating func collectFish() {
-        let p = state.position + SIMD3(0, 0.45, 0)
+        let p = mouth
         var got: [Int] = []
-        let reach: Float = state.magnet > 0 ? 49 : 2.25
         course.forFish(nearZ: p.z) { i, f in
-            if !collected[i], simd_distance_squared(p, f) < reach { got.append(i) }
+            if !collected[i], simd_distance_squared(p, f) < 2.25 { got.append(i) }
         }
-        for i in got { collected[i] = true; state.fishCount += 1; events.append(.fish(i)) }
+        // The magnet lifts fish off the snow; each one then flies in, even if the magnet runs out first.
+        if state.magnet > 0 {
+            var caught: [Int] = []
+            for ahead in [Float(0), 8] {
+                course.forFish(nearZ: p.z - ahead) { i, f in
+                    if !collected[i], !caught.contains(i), !pulled.contains(where: { $0.fish == i }), simd_distance_squared(p, f) < Self.magnetReach * Self.magnetReach { caught.append(i) }
+                }
+            }
+            pulled += caught.map { Pulled(fish: $0) }
+        }
+        for k in pulled.indices { pulled[k].progress += Self.dt / Self.pullTime }
+        got += pulled.filter { $0.progress >= 1 && !got.contains($0.fish) }.map(\.fish)
+        for i in got where !collected[i] { collected[i] = true; state.fishCount += 1; events.append(.fish(i)) }
+        pulled.removeAll { collected[$0.fish] }
+    }
+
+    private var mouth: SIMD3<Float> { state.position + SIMD3(0, 0.45, 0) }
+
+    /// Where a fish on its way to the racer is now: slow to lift off, then faster and faster.
+    public func position(of p: Pulled) -> SIMD3<Float> {
+        let k = clamp(p.progress, 0, 1)
+        return simd_mix(course.fish[p.fish], mouth, SIMD3(repeating: k * k)) + SIMD3(0, 2.2 * k * (1 - k), 0)
     }
 }
 

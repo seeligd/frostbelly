@@ -131,6 +131,7 @@ final class Game {
         scene.racerPosition = s.position
         scene.collected = racer.collected
         scene.takenPowers = racer.takenPowers
+        scene.pulled = Dictionary(uniqueKeysWithValues: racer.pulled.map { ($0.fish, V4(racer.position(of: $0), $0.progress)) })
         scene.speed = phase == .title ? 0 : min(1.4, smoothstep(15, 34, s.speed) + min(1, s.boost * 2) * 0.4)
         scene.flash = max(0, scene.flash - dt * 2)
         defer { scene.resetTrail = false }
@@ -173,7 +174,7 @@ final class Game {
                 particles.burst(at: p + V3(0, 0.6, 0), velocity: .zero, count: 70, power: 3.5)
                 if live { audio?.play(.crash); input.haptic(1) }
             case .fish(let i):
-                particles.sparkle(at: course.fish[i], velocity: v)
+                particles.sparkle(at: simd_distance(course.fish[i], p) < 2.5 ? course.fish[i] : p + V3(0, 0.5, 0), velocity: v)
                 if live { audio?.play(.fish); input.haptic(0.2) }
             case .power(let i):
                 let kind = course.powerUps[i].kind

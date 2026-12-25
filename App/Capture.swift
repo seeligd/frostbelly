@@ -54,6 +54,14 @@ enum Capture {
         } else { game.ghost = nil }
         // Fly every jump with the signature move, up close.
         if args.contains("--tunnel") { let pilot = Autopilot(takesTunnel: true); game.script = { s in pilot.input(for: s, on: course, collected: [Bool](repeating: false, count: course.fish.count)) } }
+        if args.contains("--magnet"), let goal = course.powerUps.first(where: { $0.kind == .magnet })?.position {
+            let pilot = Autopilot()
+            game.script = { s in
+                var i = pilot.input(for: s, on: course, collected: [Bool](repeating: true, count: course.fish.count))
+                if s.position.z > goal.z { i.steer = clamp((atan2(goal.x - s.position.x, s.position.z - goal.z) - atan2(s.velocity.x, -s.velocity.z)) * 3, -1, 1) }
+                return i
+            }
+        }
         // Look down the run from above a given distance.
         if let k = args.firstIndex(of: "--look"), let d = Float(args[k + 1]) {
             let eye = V3(course.center(d), course.surface(x: course.center(d), z: -d).height + 7, -d), at = V3(course.center(d + 26), course.surface(x: course.center(d + 26), z: -d - 26).height, -d - 26)
