@@ -79,7 +79,7 @@ final class ControlsTests: XCTestCase {
         let window = app.windows.firstMatch.frame, message = app.staticTexts["message"].firstMatch
         for i in 0..<16 {
             shot("message-\(i)")
-            if message.exists { XCTAssertTrue(window.contains(message.frame), message.label); XCTAssertLessThan(message.frame.midY, window.height * 0.36, message.label) }
+            if message.exists { XCTAssertTrue(window.contains(message.frame), message.label); XCTAssertLessThan(message.frame.midY, window.height * 0.2, message.label) }
         }
     }
 

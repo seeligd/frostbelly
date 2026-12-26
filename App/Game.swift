@@ -187,7 +187,7 @@ final class Game {
         phase = .finished
     }
 
-    private func say(_ text: String) { message = text; messageClock = 1.04 }
+    private func say(_ text: String) { message = text; messageClock = 0.75 }
 
     private func handleEvents() {
         let live = phase == .racing, v = racer.state.velocity, p = racer.state.position

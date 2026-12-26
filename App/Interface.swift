@@ -201,8 +201,8 @@ struct RaceOverlay: View {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(game.hud.time.raceTime).font(.system(size: 30, weight: .heavy)).monospacedDigit().fixedSize().accessibilityIdentifier("time")
                         Label("\(game.hud.fish)", systemImage: "fish.fill").font(.title3.weight(.bold)).foregroundStyle(Color(red: 1, green: 0.80, blue: 0.42)).monospacedDigit().fixedSize()
+                        EffectBar(hud: game.hud).padding(.top, 6)       // not beside the clock, where messages go
                     }
-                    EffectBar(hud: game.hud).padding(.leading, 10)
                     Spacer()
                     RouteMapView(map: game.map, hud: game.hud).padding(.trailing, right)
                 }
@@ -230,11 +230,12 @@ struct RaceOverlay: View {
                 Text(game.hud.count > 0 ? "\(game.hud.count)" : "Go!").font(.system(size: 120, weight: .black)).contentTransition(.numericText()).fixedSize().allowsHitTesting(false)
             } else if let m = game.message {
                 // A new identity per message: otherwise new words are squeezed into the old one's animating frame.
-                // Near the top, clear of the racer, and between the clock and the map.
+                // At the very top, clear of the racer, and between the clock and the map.
                 VStack {
-                    Headline(m, size: 72).accessibilityIdentifier("message").id(m).transition(.scale.combined(with: .opacity))
+                    Headline(m, size: 52).accessibilityIdentifier("message").id(m)
+                        .transition(.asymmetric(insertion: .scale.combined(with: .opacity), removal: .opacity.animation(.easeOut(duration: 0.12))))
                     Spacer()
-                }.padding(.top, 42).padding(.horizontal, 150).allowsHitTesting(false)
+                }.padding(.top, 4).padding(.horizontal, 190).allowsHitTesting(false)
             }
         }
         .foregroundStyle(.white).shadow(color: .ink.opacity(0.5), radius: 6, y: 1)

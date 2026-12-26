@@ -51,6 +51,6 @@ private:
     float accumulator = 0, countdown = 3, clock = 0, finishClock = 0, wide = 0, shake = 0, fov = 1.05f, runClock = 0, hudClock = 0, messageClock = 0;
     V3 cameraPos, cameraDir{0, 0, -1}; bool cameraReady = false; Puppet puppet, ghostPuppet; std::optional<GhostRun> ghost; GhostRun recording{0}; Flick lastTrick = Flick::none; std::optional<V3> lastTrail; int route = 0; std::optional<V2> ghostPlace;
 
-    void reset(); void finish(); void say(std::string s) { message = std::move(s); messageClock = 1.04f; messages++; } void buzz(float k) { haptic = std::max(haptic, k); }
+    void reset(); void finish(); void say(std::string s) { message = std::move(s); messageClock = 0.75f; messages++; } void buzz(float k) { haptic = std::max(haptic, k); }
     RacerState interpolated(float t) const; void handleEvents(); void placeGhost(const RacerState &, float dt); void effects(const RacerState &, float dt); void moveCamera(const RacerState &, float dt); void updateHUD(const RacerState &, float dt);
 };
