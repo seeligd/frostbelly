@@ -20,6 +20,7 @@
 		55BE00C8CE787102637F01E8 /* Export.swift in Sources */ = {isa = PBXBuildFile; fileRef = FF874F350CB7E38369B7C27F /* Export.swift */; };
 		61FC8FA91A306D5899F28733 /* Scenery.swift in Sources */ = {isa = PBXBuildFile; fileRef = 61D4E6A8A2DAB555DA1AA567 /* Scenery.swift */; };
 		73B510F13515C72BDA6ACF52 /* Game.swift in Sources */ = {isa = PBXBuildFile; fileRef = 879C2991BFBAE720C8ED2D1F /* Game.swift */; };
+		76BF688BE11DC8B58F47D2EF /* AppIcon.icon in Resources */ = {isa = PBXBuildFile; fileRef = CDAC2E475549E474C3A82758 /* AppIcon.icon */; };
 		83F36A6FE6644921C87E5A70 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 2A408F5906393D946C0FB467 /* Assets.xcassets */; };
 		8DC27E9A33958EEE70E9D9CA /* RouteMap.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9ADF200E9B58EDDEAC6C9E2D /* RouteMap.swift */; };
 		9987BDB70F56E4B79A2FB0B0 /* ControlsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1881DD15570193B842CDB5DB /* ControlsTests.swift */; };
@@ -71,6 +72,7 @@
 		B46179C75C8AA8A7A4B54E66 /* Characters.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Characters.swift; sourceTree = "<group>"; };
 		B705A4C5CDE5DC705D1AB119 /* Models.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Models.swift; sourceTree = "<group>"; };
 		CBFF11948C8E0827131DF680 /* MathHelpers.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MathHelpers.swift; sourceTree = "<group>"; };
+		CDAC2E475549E474C3A82758 /* AppIcon.icon */ = {isa = PBXFileReference; lastKnownFileType = wrapper.icon; path = AppIcon.icon; sourceTree = "<group>"; };
 		DB5B3998D74B60872DD09888 /* Effects.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Effects.swift; sourceTree = "<group>"; };
 		E4E07A384E511205FD64F5CC /* GhostStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GhostStore.swift; sourceTree = "<group>"; };
 		F02A85D582C114A10BA0AC02 /* Renderer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Renderer.swift; sourceTree = "<group>"; };
@@ -93,6 +95,7 @@
 		126AE5379CBD3711DF82ABE0 /* App */ = {
 			isa = PBXGroup;
 			children = (
+				CDAC2E475549E474C3A82758 /* AppIcon.icon */,
 				2A408F5906393D946C0FB467 /* Assets.xcassets */,
 				6CBAF6EFDE86008DB9BFEB56 /* Audio.swift */,
 				223A07DF1AAADDDE51538EA6 /* Bridging.h */,
@@ -256,6 +259,7 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				76BF688BE11DC8B58F47D2EF /* AppIcon.icon in Resources */,
 				83F36A6FE6644921C87E5A70 /* Assets.xcassets in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -417,7 +421,7 @@
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				CODE_SIGN_STYLE = Automatic;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 16;
+				CURRENT_PROJECT_VERSION = 17;
 				DEAD_CODE_STRIPPING = YES;
 				DEBUG_INFORMATION_FORMAT = dwarf;
 				DEVELOPMENT_TEAM = VPJ67Y6LD9;
@@ -439,7 +443,7 @@
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 27.0;
 				MACOSX_DEPLOYMENT_TARGET = 27.0;
-				MARKETING_VERSION = 0.6.3;
+				MARKETING_VERSION = 0.6.4;
 				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
 				MTL_FAST_MATH = YES;
 				ONLY_ACTIVE_ARCH = YES;
@@ -502,7 +506,7 @@
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				CODE_SIGN_STYLE = Automatic;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 16;
+				CURRENT_PROJECT_VERSION = 17;
 				DEAD_CODE_STRIPPING = YES;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
 				DEVELOPMENT_TEAM = VPJ67Y6LD9;
@@ -518,7 +522,7 @@
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 27.0;
 				MACOSX_DEPLOYMENT_TARGET = 27.0;
-				MARKETING_VERSION = 0.6.3;
+				MARKETING_VERSION = 0.6.4;
 				MTL_ENABLE_DEBUG_INFO = NO;
 				MTL_FAST_MATH = YES;
 				PRODUCT_NAME = "$(TARGET_NAME)";

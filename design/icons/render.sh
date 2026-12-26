@@ -14,3 +14,7 @@ for i in *.icon; do n="${i%.icon}"
   /tmp/svg2png.$$ "$n.svg" "play/$n.png" 512 512 &
   for look in Default Dark TintedLight; do "$tool" "$i" --export-image --output-file "ios/$n-$look.png" --platform iOS --rendition $look --width 512 --height 512 --scale 1 >/dev/null & done
 done; wait
+# The chosen icon goes into both apps.
+res=../../android/app/src/main/res/mipmap-xxxhdpi
+for side in back front; do /tmp/svg2png.$$ "android-$side.svg" "$res/icon_$side.png" 432 432; done
+rm -rf ../../App/AppIcon.icon; cp -R 3-snow-belly.icon ../../App/AppIcon.icon

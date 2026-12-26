@@ -50,10 +50,12 @@ headon = dict(sky=("#8fd6ff", "#2f8fe6"), night=("#4f78c4", "#26407f"), layers=[
 ])
 
 # 3. The belly is the mountain
+# Well inside the ridges all the way down, with snow on both sides.
+TRACK = "M512 562 C562 596 612 640 600 694 C588 752 512 776 490 832 C468 892 536 956 640 1024 L372 1024 C310 930 312 846 366 780 C410 728 500 712 528 668 C548 634 534 596 512 562 Z"
 mark = dict(sky=("#223a69", "#101c3b"), night=("#1a2c55", "#080f24"), layers=[
     ("Beak and eyes", True, [("beak", p("M512 330 C560 330 604 360 612 388 C594 426 552 462 512 474 C472 462 430 426 412 388 C420 360 464 330 512 330 Z", GOLD)),
       ("eyes", mirror(c(330, 300, 46, WHITE)))]),
-    ("Track", True, [("track", p("M512 530 C640 600 640 660 520 704 C360 762 330 850 470 1024 L770 1024 C560 900 560 820 650 760 C760 690 720 600 512 530 Z", CORAL))]),
+    ("Track", False, [("track", p(TRACK, CORAL))]),
     ("Belly", True, [("belly", p("M512 512 C540 512 556 530 580 562 L700 716 C724 746 752 744 780 720 C808 698 836 704 860 736 L1024 940 L1024 1024 L0 1024 L0 900 L150 724 C176 694 206 690 236 716 C264 740 296 738 322 704 L444 562 C468 530 484 512 512 512 Z", WHITE))]),
     ("Far slope", True, [("far", p("M0 760 L180 560 C206 532 236 532 262 560 L420 740 L1024 1024 L0 1024 Z", "#5b8fd0") + p("M1024 740 L870 560 C842 530 812 530 786 560 L600 760 L700 1024 L1024 1024 Z", "#5b8fd0"))]),
 ])
@@ -92,5 +94,20 @@ def write(name, icon):
     art = "".join(body for _, _, layers in reversed(icon["layers"]) for _, body in reversed(layers))
     (HERE / f"{name}.svg").write_text(svg('<rect width="1024" height="1024" fill="url(#sky)"/>' + art, defs))
 
+def beyond(body):
+    """The Snow belly slopes and track carried on past the edges of the square, for wider pictures."""
+    return (p("M0 760 L-900 1760 L1924 1760 L1024 740 L512 1000 Z", "#5b8fd0") + body["far"] + p("M0 900 L-760 1800 L1784 1800 L1024 940 L512 1000 Z", WHITE) + body["belly"]
+            + p("M372 1024 L640 1024 L1215 1400 L620 1400 Z", CORAL) + body["track"])
+
+def android():
+    """The chosen icon as Android's two layers. A phone shows the middle two thirds, cut to a circle or another shape."""
+    parts = {n: b for _, _, layers in mark["layers"] for n, b in layers}; a, b = mark["sky"]
+    def wide(body, defs=""): return f'<svg xmlns="http://www.w3.org/2000/svg" width="1536" height="1536" viewBox="-256 -256 1536 1536">{defs}{body}</svg>\n'
+    def fit(body): return g(body, "translate(512 512) scale(0.92) translate(-512 -540)")
+    defs = f'<defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0.17" stop-color="{a}"/><stop offset="0.83" stop-color="{b}"/></linearGradient></defs>'
+    (HERE / "android-back.svg").write_text(wide('<rect x="-256" y="-256" width="1536" height="1536" fill="url(#sky)"/>' + fit(beyond(parts)), defs))
+    (HERE / "android-front.svg").write_text(wide(fit(parts["beak"] + parts["eyes"])))
+
 if __name__ == "__main__":
     for name, icon in ICONS.items(): write(name, icon)
+    android()

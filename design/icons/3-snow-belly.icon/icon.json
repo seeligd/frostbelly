@@ -69,18 +69,18 @@
         {
           "name": "track",
           "image-name": "track.svg",
-          "glass": true
+          "glass": false
         }
       ],
       "shadow": {
-        "kind": "neutral",
+        "kind": "none",
         "opacity": 0.35
       },
       "translucency": {
         "enabled": false,
         "value": 0.5
       },
-      "specular": true
+      "specular": false
     },
     {
       "name": "Belly",
