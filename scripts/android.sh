@@ -15,9 +15,14 @@ case "${1:-}" in
     [ -f $assets/courses.bin ] || "$0" export
     (cd android && ./gradlew assembleTrial -q); ls -lh android/app/build/outputs/apk/trial/app-trial.apk
     if [ "$1" = install ]; then "$adb" ${SERIAL:+-s "$SERIAL"} install -r android/app/build/outputs/apk/trial/app-trial.apk; fi ;;
-  bundle) [ -f ~/.android/snowbelly-signing.properties ] || { echo "~/.android/snowbelly-signing.properties is missing"; exit 1; }; "$0" export; "$0" test
-    # The build number is the date and time, so that each is higher than the last.
-    (cd android && ./gradlew bundleRelease -q -PversionCode="${BUILD_NUMBER:-$(date +%y%j%H%M)}"); aab=android/app/build/outputs/bundle/release/app-release.aab
+  bundle) [ -f ~/.android/snowbelly-signing.properties ] || { echo "~/.android/snowbelly-signing.properties is missing"; exit 1; }
+    # The build number is the date and time (year, day of the year, hour, minute; UTC, so that travel and clock changes cannot lower it).
+    # It grows by 10 million a year. Google Play never takes a number above 2,100,000,000, and a number once used cannot be lowered,
+    # so anything past what this scheme can reach (993,662,359) is a mistake.
+    code="${BUILD_NUMBER:-$(date -u +%y%j%H%M)}"
+    [[ "$code" =~ ^[1-9][0-9]{0,8}$ ]] || { echo "Build number $code is not a whole number below 1,000,000,000"; exit 1; }
+    "$0" export; "$0" test
+    (cd android && ./gradlew bundleRelease -q -PversionCode="$code"); aab=android/app/build/outputs/bundle/release/app-release.aab
     "$JAVA_HOME/bin/jarsigner" -verify $aab | grep -q "jar verified" || { echo "The bundle is not signed"; exit 1; }; ls -lh $aab ;;
   shot) "$adb" ${SERIAL:+-s "$SERIAL"} exec-out screencap -p > "$2"; sips -Z 1400 "$2" >/dev/null ;;
   *) sed -n '2,7p' "$0"; exit 1 ;;
