@@ -44,7 +44,7 @@ This is what the ghost already does: `Snapshot` is one racer at one instant, `Pu
 | Different characters? | Yes. Averaged over the four courses, an autopilot finishes within about 2% with any of them, though each course suits someone. |
 | Help for whoever is behind? | None. Perhaps an optional slipstream later. |
 
-## Needed from David
+## Needed first
 - **A second Game Center account** for step 4, signed in on another device.
 - **A way to give a friend the build.** The TestFlight group is just you today. A friend can join as an internal tester, which means adding them to the App Store Connect team, or as an external tester, which needs Apple's beta review.
 

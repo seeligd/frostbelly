@@ -12,7 +12,7 @@ if os.path.exists(_settings):
     with open(_settings) as f:
         for line in f:
             name, _, value = line.strip().partition("=")
-            if value and name in {"ASC_KEY_ID", "ASC_ISSUER_ID", "ASC_KEY_PATH"}:
+            if value and name in {"ASC_KEY_ID", "ASC_ISSUER_ID", "ASC_KEY_PATH", "TESTFLIGHT_TESTER_ID"}:
                 os.environ.setdefault(name, value.strip("\"'"))
 
 

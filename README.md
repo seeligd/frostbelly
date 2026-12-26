@@ -2,7 +2,7 @@
 
 A downhill belly-sliding racer for iPhone, iPad and Mac (OS 27, Apple silicon). Swift and Metal, no third-party code. The project, scripts and app ID (`net.dseelig.snowbelly`) keep the original working name, Snowbelly.
 
-`reference/` holds GPL-licensed Tux Racer sources, kept only to study how the original feels. Nothing in it is built into or shipped with the app: do not copy code, courses, art or audio from it.
+Inspired by the classic Tux Racer, but written from scratch: it contains none of that game's code, courses, art or audio.
 
 ## Layout
 - `Core/`: courses, terrain and a fixed 120 Hz simulation with no UI or graphics code. Tests: `cd Core && swift test`
@@ -49,3 +49,9 @@ and a test checks that the C++ simulation still behaves the same. After changing
 Needs JDK 21, the Android SDK with platform 37, and the NDK and CMake versions named in `android/app/build.gradle.kts`. Trial builds can watch a race:
 `adb shell am start -n net.dseelig.snowbelly/.MainActivity --es course aurora-plunge --ei animal 2 --ef demo 20`. Debug builds report Vulkan
 mistakes to the log when the Khronos validation layer is installed.
+
+## License
+The code is under the [MIT License](LICENSE). It does not cover the Frostbelly name or the app icon: if you publish your own version, give it a different name
+and icon, your own app ID, and your own `DEVELOPMENT_TEAM` in `project.yml`. The Gradle wrapper in `android/` is Gradle's, under the Apache License 2.0.
+
+[Privacy policy](PRIVACY.md). Questions and bugs: [open an issue](https://github.com/seeligd/frostbelly/issues).

@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Ensure the owner-only internal TestFlight group exists, then report the state of a build."""
-import argparse, time
+"""Ensure the internal TestFlight group exists, then report the state of a build."""
+import argparse, os, time
 from asc_client import call
 
 APP, GROUP = '6851891837', 'Snowbelly Internal'
-OWNER = 'removed'
+OWNER = os.environ.get('TESTFLIGHT_TESTER_ID')      # who to add to an empty group; kept in scripts/testflight.local.env
 
 p = argparse.ArgumentParser(description=__doc__)
 p.add_argument('--build', required=True); p.add_argument('--wait', type=int, default=45)
@@ -18,10 +18,9 @@ if not group:
 if not group['attributes']['isInternalGroup']:
     raise SystemExit('Refusing: the group is not internal')
 path = f"/v1/betaGroups/{group['id']}"
-if not call('GET', path + '/betaTesters')['data']:
+if OWNER and not call('GET', path + '/betaTesters')['data']:
     call('POST', path + '/relationships/betaTesters', {'data': [{'type': 'betaTesters', 'id': OWNER}]})
-testers = [t['id'] for t in call('GET', path + '/betaTesters')['data']]
-print('group:', GROUP, '| owner only:', testers == [OWNER], flush=True)
+print('group:', GROUP, '| testers:', len(call('GET', path + '/betaTesters')['data']), flush=True)
 end = time.monotonic() + a.wait
 while True:
     r = call('GET', '/v1/builds', query={'filter[app]': APP, 'filter[version]': a.build, 'include': 'buildBetaDetail,preReleaseVersion'})
