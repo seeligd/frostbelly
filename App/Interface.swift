@@ -1,3 +1,4 @@
+import GameController
 import SnowCore
 import SwiftUI
 
@@ -23,6 +24,12 @@ private struct Headline: View {
 }
 private extension View {
     func wraps() -> some View { lineLimit(nil).fixedSize(horizontal: false, vertical: true) }
+    /// The see-through card behind How to play and Settings.
+    func card() -> some View {
+        foregroundStyle(.white).padding(24)
+            .background(Color.ink.opacity(0.62), in: .rect(cornerRadius: 32)).glassEffect(.regular, in: .rect(cornerRadius: 32))
+            .padding(12).frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
 }
 
 struct GameScreen: View {
@@ -37,6 +44,7 @@ struct GameScreen: View {
             MetalGameView(host: host).ignoresSafeArea()
             switch game.phase {
             case .title where showHelp, .paused where showHelp: TutorialOverlay(character: game.character, button: "Got it", icon: "checkmark") { showHelp = false }
+            case .title where showSettings, .paused where showSettings: SettingsOverlay { showSettings = false }
             case .title: TitleOverlay(game: game, settings: $showSettings, help: $showHelp, loading: loading, pickCourse: pickCourse)
             case .tutorial: TutorialOverlay(character: game.character, button: "Let's go", icon: "flag.checkered") { game.finishTutorial() }
             case .countdown, .racing: RaceOverlay(game: game)
@@ -44,9 +52,9 @@ struct GameScreen: View {
             case .finished: if let r = game.result { ResultOverlay(game: game, result: r) }
             }
         }
-        .animation(.snappy, value: game.phase).animation(.snappy, value: showHelp)
+        .animation(.snappy, value: game.phase).animation(.snappy, value: showHelp).animation(.snappy, value: showSettings)
         .fontDesign(.rounded).dynamicTypeSize(...DynamicTypeSize.xLarge)
-        .sheet(isPresented: $showSettings) { SettingsView() }
+        .onChange(of: game.phase) { showHelp = false; showSettings = false }
         .onChange(of: scenePhase) { _, p in
             if p == .active { game.audio?.start() } else { game.pause(); game.audio?.stop() }
         }
@@ -306,9 +314,7 @@ struct TutorialOverlay: View {
             }
             PrimaryButton(title: button, icon: icon, action: done).keyboardShortcut(.defaultAction).accessibilityIdentifier("letsgo")
         }
-        .foregroundStyle(.white).padding(24)
-        .background(Color.ink.opacity(0.62), in: .rect(cornerRadius: 32)).glassEffect(.regular, in: .rect(cornerRadius: 32))
-        .padding(12).frame(maxWidth: .infinity, maxHeight: .infinity)
+        .card()
     }
 }
 
@@ -394,32 +400,75 @@ struct ResultOverlay: View {
     }
 }
 
-struct SettingsView: View {
+struct SettingsOverlay: View {
+    let done: () -> Void
     @AppStorage("steering") private var steering = SteeringMode.touch
     @AppStorage("sensitivity") private var sensitivity = 1.0
-    @Environment(\.dismiss) private var dismiss
-    var body: some View {
-        NavigationStack {
-            Form {
-                #if os(iOS)
-                Section {
-                    Picker("Steering", selection: $steering) { Text("Touch").tag(SteeringMode.touch); Text("Tilt").tag(SteeringMode.tilt) }.pickerStyle(.segmented)
-                    LabeledContent("Sensitivity") { Slider(value: $sensitivity, in: 0.5...1.8) }
-                } footer: {
-                    Text(steering == .tilt ? "Turn the device like a steering wheel. The angle you hold when a race starts counts as straight." : "Drag on the left half of the screen to steer.")
-                }
-                Section("Controls") { Text("Tap to hop. Hold, then let go, for a bigger jump."); Text("Flick up to jump. In the air, flick up or down to flip, left or right to spin, or tap for your racer's own move."); Text("Paddle works up to about 40 km/h."); Text("The camera button switches between behind, high and far, and first person.") }
-                #endif
-                Section("Keyboard") {
-                    LabeledContent("Steer", value: "← →  or  A D"); LabeledContent("Jump (hold for more)", value: "Space")
-                    LabeledContent("Brake / Paddle", value: "↓ ↑  or  S W"); LabeledContent("Tricks in the air", value: "↑ ↓  Q E  Space"); LabeledContent("Change view", value: "C"); LabeledContent("Pause", value: "Esc")
-                }
-            }
-            .formStyle(.grouped).navigationTitle("Settings")
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
-        }
+    @State private var hasKeyboard = Self.keyboardConnected
+    private static let gold = Color(red: 1, green: 0.80, blue: 0.42)
+    private static let keys = [("Steer", "← →  or  A D"), ("Jump (hold for more)", "Space"), ("Brake / Paddle", "↓ ↑  or  S W"), ("Tricks in the air", "↑ ↓  Q E  Space"), ("Change view", "C"), ("Pause", "Esc")]
+
+    /// Always on a Mac. `--keyboard` and `--no-keyboard` let tests see both.
+    private static var keyboardConnected: Bool {
         #if os(macOS)
-        .frame(width: 420, height: 300)
+        true
+        #else
+        CommandLine.arguments.contains("--keyboard") || !CommandLine.arguments.contains("--no-keyboard") && GCKeyboard.coalesced != nil
         #endif
+    }
+
+    var body: some View {
+        ViewThatFits(in: .vertical) { content; ScrollView { content }.scrollBounceBehavior(.basedOnSize) }
+            #if os(iOS)
+            .onReceive(NotificationCenter.default.publisher(for: .GCKeyboardDidConnect)) { _ in withAnimation(.snappy) { hasKeyboard = Self.keyboardConnected } }
+            .onReceive(NotificationCenter.default.publisher(for: .GCKeyboardDidDisconnect)) { _ in withAnimation(.snappy) { hasKeyboard = false } }
+            #endif
+    }
+    private var content: some View {
+        VStack(spacing: 20) {
+            Text("Settings").font(.largeTitle.weight(.black)).fixedSize()
+            #if os(iOS)
+            if hasKeyboard { ViewThatFits(in: .horizontal) { HStack(alignment: .top, spacing: 34) { touch; keyboard }; VStack(spacing: 20) { touch; keyboard } } } else { touch }
+            #else
+            keyboard
+            #endif
+            PrimaryButton(title: "Done", icon: "checkmark", action: done).keyboardShortcut(.defaultAction).accessibilityIdentifier("done")
+                .background { Button("", action: done).keyboardShortcut(.cancelAction).buttonStyle(.plain).opacity(0).accessibilityHidden(true) }
+        }
+        .card()
+    }
+    #if os(iOS)
+    private var touch: some View {
+        VStack(spacing: 14) {
+            HStack(spacing: 16) {
+                Text("Steering").font(.headline).fixedSize()
+                HStack(spacing: 4) { choice("Touch", .touch); choice("Tilt", .tilt) }.padding(4).background(Color.ink.opacity(0.5), in: .capsule)
+            }
+            HStack(spacing: 16) {
+                Text("Sensitivity").font(.headline).fixedSize()
+                Slider(value: $sensitivity, in: 0.5...1.8).tint(Self.gold).accessibilityLabel("Sensitivity")
+            }
+            Text(steering == .tilt ? "Turn the device like a steering wheel. The angle you hold when a race starts counts as straight." : "Drag on the left half of the screen to steer.")
+                .font(.subheadline).multilineTextAlignment(.center).wraps()
+        }.frame(width: 340)
+    }
+    private func choice(_ title: String, _ mode: SteeringMode) -> some View {
+        Button { steering = mode } label: {
+            Text(title).font(.headline).fixedSize().padding(.horizontal, 24).padding(.vertical, 9)
+                .foregroundStyle(steering == mode ? Color.ink : .white).background(steering == mode ? Color.white : .clear, in: .capsule).contentShape(.capsule)
+        }.buttonStyle(.plain).accessibilityAddTraits(steering == mode ? .isSelected : [])
+    }
+    #endif
+    private var keyboard: some View {
+        VStack(spacing: 10) {
+            #if os(iOS)
+            Text("With a keyboard").font(.headline).foregroundStyle(Self.gold).fixedSize()
+            #endif
+            Grid(horizontalSpacing: 28, verticalSpacing: 7) {
+                ForEach(Self.keys, id: \.0) { name, key in
+                    GridRow { Text(name).fixedSize().gridColumnAlignment(.leading); Text(key).fontWeight(.bold).fixedSize().gridColumnAlignment(.trailing) }
+                }
+            }.font(.subheadline).accessibilityIdentifier("keys")
+        }
     }
 }

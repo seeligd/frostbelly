@@ -62,6 +62,19 @@ final class ControlsTests: XCTestCase {
         XCTAssertTrue(app.buttons["race"].waitForExistence(timeout: 5))
     }
 
+    /// Keyboard controls are only listed when there is a keyboard, and choices stick.
+    func testSettings() {
+        for keyboard in [false, true] {
+            let app = XCUIApplication(); app.launchArguments = ["-seenTutorial", "YES", keyboard ? "--keyboard" : "--no-keyboard"]; app.launch()
+            XCTAssertTrue(app.buttons["Settings"].waitForExistence(timeout: 20)); app.buttons["Settings"].tap()
+            let done = app.buttons["done"]; XCTAssertTrue(done.waitForExistence(timeout: 5)); sleep(1); shot("settings-\(keyboard ? "keyboard" : "touch")")
+            XCTAssertEqual(app.staticTexts["Change view"].exists, keyboard); XCTAssertTrue(app.windows.firstMatch.frame.contains(done.frame)); XCTAssertTrue(done.isHittable)
+            app.buttons["Tilt"].tap(); XCTAssertTrue(app.buttons["Tilt"].isSelected); shot("settings-tilt-\(keyboard)")
+            app.buttons["Touch"].tap(); XCTAssertTrue(app.buttons["Touch"].isSelected)
+            done.tap(); XCTAssertTrue(app.buttons["race"].waitForExistence(timeout: 5))
+        }
+    }
+
     /// The button steps through all three views and comes back to the first.
     func testCameraButtonChangesTheView() {
         let app = XCUIApplication(); app.launchArguments = ["--demo", "-course", "lantern-lakes"]; app.launch()
