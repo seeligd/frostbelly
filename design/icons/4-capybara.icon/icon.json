@@ -1,0 +1,147 @@
+{
+  "fill-specializations": [
+    {
+      "value": {
+        "linear-gradient": [
+          "srgb:0.66275,0.92549,0.86275,1.00000",
+          "srgb:0.21176,0.70196,0.65882,1.00000"
+        ],
+        "orientation": {
+          "start": {
+            "x": 0.5,
+            "y": 0
+          },
+          "stop": {
+            "x": 0.5,
+            "y": 1
+          }
+        }
+      }
+    },
+    {
+      "appearance": "dark",
+      "value": {
+        "linear-gradient": [
+          "srgb:0.12157,0.35294,0.40000,1.00000",
+          "srgb:0.04314,0.14118,0.18824,1.00000"
+        ],
+        "orientation": {
+          "start": {
+            "x": 0.5,
+            "y": 0
+          },
+          "stop": {
+            "x": 0.5,
+            "y": 1
+          }
+        }
+      }
+    }
+  ],
+  "groups": [
+    {
+      "name": "Yuzu",
+      "layers": [
+        {
+          "name": "leaf",
+          "image-name": "leaf.svg",
+          "glass": true
+        },
+        {
+          "name": "yuzu",
+          "image-name": "yuzu.svg",
+          "glass": true
+        }
+      ],
+      "shadow": {
+        "kind": "neutral",
+        "opacity": 0.35
+      },
+      "translucency": {
+        "enabled": false,
+        "value": 0.5
+      },
+      "specular": true
+    },
+    {
+      "name": "Face",
+      "layers": [
+        {
+          "name": "nose",
+          "image-name": "nose.svg",
+          "glass": true
+        },
+        {
+          "name": "eyes",
+          "image-name": "eyes.svg",
+          "glass": true
+        },
+        {
+          "name": "muzzle",
+          "image-name": "muzzle.svg",
+          "glass": true
+        }
+      ],
+      "shadow": {
+        "kind": "neutral",
+        "opacity": 0.35
+      },
+      "translucency": {
+        "enabled": false,
+        "value": 0.5
+      },
+      "specular": true
+    },
+    {
+      "name": "Capybara",
+      "layers": [
+        {
+          "name": "scarf",
+          "image-name": "scarf.svg",
+          "glass": true
+        },
+        {
+          "name": "head",
+          "image-name": "head.svg",
+          "glass": true
+        },
+        {
+          "name": "ears",
+          "image-name": "ears.svg",
+          "glass": true
+        }
+      ],
+      "shadow": {
+        "kind": "neutral",
+        "opacity": 0.35
+      },
+      "translucency": {
+        "enabled": false,
+        "value": 0.5
+      },
+      "specular": true
+    },
+    {
+      "name": "Snow",
+      "layers": [
+        {
+          "name": "snow",
+          "image-name": "snow.svg",
+          "glass": false
+        }
+      ],
+      "shadow": {
+        "kind": "none",
+        "opacity": 0.35
+      },
+      "translucency": {
+        "enabled": false,
+        "value": 0.5
+      },
+      "specular": false
+    }
+  ],
+  "supported-platforms": {
+    "squares": "shared"
+  }
+}
