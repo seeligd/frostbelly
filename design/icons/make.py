@@ -70,8 +70,8 @@ belly = fade("snow", "#ffffff", "#dbe9f7", 560, 1024) + p(BELLY, "url(#snow)") +
 far = fade("ice", "#6fa3e2", "#4374b4", 540, 900) + "".join(p(d, "url(#ice)") + inside(f"far{i}", d, "#1d3c70", -30, 10, 0.5) for i, d in enumerate(FAR))
 beak = fade("gold", "#ffc65c", "#f59a22", 330, 474) + p(BEAK, "url(#gold)") + inside("chin", BEAK, "#b35a08", -8, -20, 0.4)
 mark = dict(sky=("#223a69", "#101c3b"), night=("#1a2c55", "#080f24"), layers=[
-    ("Pupils", False, [("pupils", mirror(c(330, 320, 42, DEEP)))]),       # looking down at the trail
-    ("Beak and eyes", True, [("beak", beak), ("eyes", mirror(c(330, 300, 68, WHITE)))]),
+    # Looking down at the trail. Icon Composer allows four groups at most, so the pupils share this one.
+    ("Beak and eyes", True, [("pupils", mirror(c(330, 320, 42, DEEP))), ("beak", beak), ("eyes", mirror(c(330, 300, 68, WHITE)))]),
     ("Track", False, [("track", track)]),
     ("Belly", True, [("belly", belly)]),
     ("Far slope", True, [("far", far)]),
