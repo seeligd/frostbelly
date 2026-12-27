@@ -44,7 +44,8 @@ enum Export {
         try models(assets)
         for s in Courses.all {
             let c = Course(spec: s); var m = Writer()
-            for x in [Models.kickerPaint(c), Structures.build(c), Models.gate(halfWidth: c.halfWidth(4) * 0.8, finish: false), Models.gate(halfWidth: c.halfWidth(c.length) * 0.8, finish: true)] { m.mesh(x) }
+            for x in [Models.kickerPaint(c), Models.gate(halfWidth: c.halfWidth(4) * 0.8, finish: false), Models.gate(halfWidth: c.halfWidth(c.length) * 0.8, finish: true), c.spec.landscape.overgrown ? Overgrown.skyline() : MeshData()] { m.mesh(x) }
+            for list in Renderer.stretches(c) { m.list(list) { $0.mesh($1) } }
             try m.write(assets, "\(s.id).bin")
             try runs(c).write(reference, "\(s.id).ref")
         }
@@ -57,17 +58,17 @@ enum Export {
         func points(_ w: inout Writer, _ a: [V3]) { w.list(a) { $0.v($1) } }
         func pairs(_ w: inout Writer, _ a: [SIMD2<Float>]) { w.list(a) { $0.f($1.x, $1.y) } }
         func powers(_ w: inout Writer, _ a: [(PowerKind, Float, Float)]) { w.list(a) { $0.i($1.0.rawValue); $0.f($1.1, $1.2) } }
-        func pits(_ w: inout Writer, _ a: [Pit]) { w.list(a) { $0.f($1.d, $1.length, $1.u, $1.width); $0.i($1.bridge == nil ? 0 : 1); $0.f($1.bridge?.u ?? 0, $1.bridge?.half ?? 0) } }
+        func pits(_ w: inout Writer, _ a: [Pit]) { w.list(a) { $0.f($1.d, $1.length, $1.u, $1.width); $0.i($1.bridge == nil ? 0 : 1); $0.f($1.bridge?.u ?? 0, $1.bridge?.half ?? 0, $1.sag) } }
         func ribbons(_ w: inout Writer, _ a: [IceRibbon]) { w.list(a) { $0.f($1.from, $1.to, $1.cover) } }
-        let sky = switch s.sky { case .morning: 0; case .midday: 1; case .dusk: 2; case .aurora: 3; case .dawn: 4; case .golden: 5; case .overcast: 6; case .moonlit: 7; case .twilight: 8; case .ember: 9 }
+        let sky = switch s.sky { case .morning: 0; case .midday: 1; case .dusk: 2; case .aurora: 3; case .dawn: 4; case .golden: 5; case .overcast: 6; case .moonlit: 7; case .twilight: 8; case .ember: 9; case .jungle: 10 }
         w.s(s.id); w.s(s.name); w.s(s.level); w.s(s.recordKey); w.i(sky); w.f(s.length); w.i(Int(s.seed)); w.f(s.treeDensity, s.sideSlope)
         w.list(s.sections) { $0.f($1.d, $1.slope, $1.center, $1.halfWidth, $1.wall, $1.moguls) }
         kickers(&w, s.kickers); ice(&w, s.ice); fish(&w, s.fish); points(&w, s.rocks); points(&w, s.trees); powers(&w, s.powers); pits(&w, s.pits)
         w.i(s.tunnel == nil ? 0 : 1); w.f(s.tunnel?.start ?? 0, s.tunnel?.end ?? 0, s.tunnel?.side ?? 0, s.tunnel?.offset ?? 0)
         w.list(s.arches) { $0.f($1) }; points(&w, s.spires); ribbons(&w, s.ribbons)
         w.list(s.ridges) { $0.f($1.start, $1.end, $1.half, $1.height, $1.ramp) }; w.list(s.drops) { $0.f($1.d, $1.height) }
-        w.list(s.islands) { $0.f($1.d, $1.u, $1.radius, $1.height); $0.i($1.trees) }; pairs(&w, s.cabins); pairs(&w, s.snowmen)
-        w.f(s.landscape.trees.x, s.landscape.trees.y, s.landscape.trees.z, s.landscape.trees.w); w.v(s.landscape.rock); w.f(s.landscape.bare, s.landscape.crags); w.i(Int(s.landscape.peaks)); w.f(s.landscape.peakHeight)
+        w.list(s.islands) { $0.f($1.d, $1.u, $1.radius, $1.height); $0.i($1.trees) }; pairs(&w, s.cabins); pairs(&w, s.snowmen); w.list(s.ruins) { $0.f($1.d, $1.side, $1.away, $1.length); $0.i($1.floors) }
+        w.f(s.landscape.trees.x, s.landscape.trees.y, s.landscape.trees.z, s.landscape.trees.w); w.v(s.landscape.rock); w.f(s.landscape.bare, s.landscape.crags); w.i(Int(s.landscape.peaks)); w.f(s.landscape.peakHeight); w.i(s.landscape.overgrown ? 1 : 0)
         w.list(s.branches) { w, b in
             w.s(b.name); w.i(b.style.rawValue); w.f(b.start, b.end, b.join, b.wall); w.list(b.path) { $0.f($1.d, $1.x, $1.width) }
             kickers(&w, b.kickers); ice(&w, b.ice); ribbons(&w, b.ribbons); fish(&w, b.fish); points(&w, b.rocks); points(&w, b.trees); powers(&w, b.powers); pits(&w, b.pits)
@@ -85,6 +86,9 @@ enum Export {
         }
         for l in Obstacle.Look.allCases { let m = Scenery.levels(l); w.mesh(m.near); w.mesh(m.mid); w.mesh(m.far) }
         for m in [Scenery.shrub(), Models.fish(), Models.power(.speed), Models.power(.jump), Models.power(.magnet), Models.flag(Models.rgb(0.95, 0.22, 0.10)), Models.flag(Models.rgb(0.05, 0.45, 0.60)), Models.spire()] { w.mesh(m) }
+        // The same again for the overgrown city.
+        for l in Obstacle.Look.allCases { let m = Overgrown.levels(l); w.mesh(m.near); w.mesh(m.mid); w.mesh(m.far) }
+        for m in [Overgrown.fern(), Models.brokenColumn()] { w.mesh(m) }
         try w.write(dir, "models.bin")
     }
 

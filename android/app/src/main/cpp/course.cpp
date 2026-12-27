@@ -11,7 +11,7 @@ static std::vector<FishLine> fishOf(Reader &r) { return r.list([](Reader &r) { F
 static std::vector<V3> pointsOf(Reader &r) { return r.list([](Reader &r) { return r.v3(); }); }
 static std::vector<V2> pairsOf(Reader &r) { return r.list([](Reader &r) { V2 v; v.x = r.f(); v.y = r.f(); return v; }); }
 static std::vector<Power> powersOf(Reader &r) { return r.list([](Reader &r) { Power k; k.kind = r.i(); k.d = r.f(); k.u = r.f(); return k; }); }
-static std::vector<Pit> pitsOf(Reader &r) { return r.list([](Reader &r) { Pit k; k.d = r.f(); k.length = r.f(); k.u = r.f(); k.width = r.f(); k.bridged = r.i(); k.bridgeU = r.f(); k.bridgeHalf = r.f(); return k; }); }
+static std::vector<Pit> pitsOf(Reader &r) { return r.list([](Reader &r) { Pit k; k.d = r.f(); k.length = r.f(); k.u = r.f(); k.width = r.f(); k.bridged = r.i(); k.bridgeU = r.f(); k.bridgeHalf = r.f(); k.sag = r.f(); return k; }); }
 static std::vector<IceRibbon> ribbonsOf(Reader &r) { return r.list([](Reader &r) { IceRibbon k; k.from = r.f(); k.to = r.f(); k.cover = r.f(); return k; }); }
 
 std::vector<CourseSpec> CourseSpec::read(Reader &reader) {
@@ -24,8 +24,8 @@ std::vector<CourseSpec> CourseSpec::read(Reader &reader) {
         s.ridges = r.list([](Reader &r) { Ridge k; k.start = r.f(); k.end = r.f(); k.half = r.f(); k.height = r.f(); k.ramp = r.f(); return k; });
         s.drops = r.list([](Reader &r) { Drop k; k.d = r.f(); k.height = r.f(); return k; });
         s.islands = r.list([](Reader &r) { Island k; k.d = r.f(); k.u = r.f(); k.radius = r.f(); k.height = r.f(); k.trees = r.i(); return k; });
-        s.cabins = pairsOf(r); s.snowmen = pairsOf(r);
-        auto &l = s.landscape; l.trees = r.v4(); l.rock = r.v3(); l.bare = r.f(); l.crags = r.f(); l.peaks = r.i(); l.peakHeight = r.f();
+        s.cabins = pairsOf(r); s.snowmen = pairsOf(r); s.ruins = r.list([](Reader &r) { Ruin k; k.d = r.f(); k.side = r.f(); k.away = r.f(); k.length = r.f(); k.floors = r.i(); return k; });
+        auto &l = s.landscape; l.trees = r.v4(); l.rock = r.v3(); l.bare = r.f(); l.crags = r.f(); l.peaks = r.i(); l.peakHeight = r.f(); l.overgrown = r.i();
         s.branches = r.list([](Reader &r) {
             Branch b; b.name = r.s(); b.style = Style(r.i()); b.start = r.f(); b.end = r.f(); b.join = r.f(); b.wall = r.f();
             b.path = r.list([](Reader &r) { PathNode n; n.d = r.f(); n.x = r.f(); n.width = r.f(); return n; });
@@ -42,7 +42,7 @@ std::optional<Surface> Deck::surface(float x, float z) const {
     if (z > from.z || z < to.z) return {};
     float t = (from.z - z) / (from.z - to.z); V3 p = point(t);
     if (fabs(x - p.x) > half) return {};
-    float rise = (to.y - from.y) + (1 - 2 * t);
+    float rise = (to.y - from.y) + bow * (1 - 2 * t);
     return Surface{p.y, normalize(V3{0, from.z - to.z, rise}), true};
 }
 
@@ -132,6 +132,15 @@ float Course::powder(float x, float z) const {
     return p;
 }
 
+float Course::front(const Ruin &r) const {
+    float x = -INFINITY; for (float d = r.d; d <= r.d + r.length; d += 2) x = max(x, center(d) * r.side + halfWidth(d));
+    return (x + r.away) * r.side;
+}
+bool Course::inRuin(float x, float d) const {
+    for (auto &r : spec.ruins) if (d > r.d - 3 && d < r.d + r.length + 3) { float back = (x - front(r)) * r.side; if (back > -3 && back < Ruin::depth + 2) return true; }
+    return false;
+}
+
 // MARK: Building
 
 Section Course::section(float d) const {
@@ -179,7 +188,7 @@ float Course::pitMask(float x, float d) const {
 void Course::buildDecks() {
     for (auto &p : pits) if (p.bridged) {
         auto end = [&](float d) { float x = lane(p.lane, d)->x + p.bridgeU; return V3{x, surface(x, -d).height + 0.06f, -d}; };
-        decks.push_back({end(p.d - 2.5f), end(p.end() + 2.5f), p.bridgeHalf});
+        decks.push_back({end(p.d - 2.5f), end(p.end() + 2.5f), p.bridgeHalf, -4 * p.sag});
     }
 }
 float Course::rideHeight(float x, float d) const {
@@ -273,6 +282,7 @@ void Course::placeObjects() {
     for (float a : spec.arches) for (float s : {-1.f, 1.f}) place(Look::spire, center(a) + s * halfWidth(a) * 0.88f, a, 3.6f, s > 0 ? 0.2f : 0.7f);
     for (V2 c : spec.cabins) place(Look::cabin, center(c.x) + c.y, c.x, 1, 0.25f * hash(n(c.x), n(c.y), 9) + (c.y < 0 ? 0 : 0.5f));
     for (V2 c : spec.snowmen) place(Look::snowman, center(c.x) + c.y, c.x, 1, 0.42f + 0.16f * hash(n(c.x), n(c.y), 9));
+    for (auto &r : spec.ruins) { float x = front(r) + r.side * 1.3f; for (int k = 0; k <= int(r.length / 2); k++) place(Look::hidden, x, r.d + float(k) * 2, 1.3f, 0); }
     for (auto &s : spec.islands) for (int k = 0; k < s.trees; k++) {
         float a = float(k) / float(s.trees) * 6.283f + s.d, v = hash(k, n(s.d), 16), r = s.radius * (0.12f + 0.36f * hash(k, n(s.d), 17)), x = center(s.d) + s.u + std::cos(a) * r, d = s.d + std::sin(a) * r;
         if (k % 4 == 3) place(Look::boulder, x, d, 0.7f + 0.7f * v, v); else place(species(v), x, d, 4.5f + 4 * v, v);
@@ -284,7 +294,7 @@ void Course::placeObjects() {
         float x = minX + (float(i) + 0.15f + 0.7f * hash(i, j, 11)) * cell, d = -startMargin + (float(j) + 0.15f + 0.7f * hash(i, j, 12)) * cell, away = outside(x, d);
         if (!(away > 3.5f && fabs(x) < 125)) continue;
         if (auto t = tunnelPath(d); t && fabs(x - t->x) < 8) continue;
-        bool skip = false;
+        bool skip = inRuin(x, d);
         if (away < 10) for (auto &p : pits) skip |= d > p.d - 4 && d < p.end() + 4;
         if (away < 12) { for (V2 c : spec.cabins) skip |= ::length(d - c.x, x - center(c.x) - c.y) < 7; for (V2 c : spec.snowmen) skip |= ::length(d - c.x, x - center(c.x) - c.y) < 7; }
         for (auto &f : marks) skip |= ::length(d - f.d, x - f.x) < 6;

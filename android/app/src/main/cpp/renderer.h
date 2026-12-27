@@ -20,7 +20,7 @@ private:
 
 /// Models shared by every course.
 struct Models {
-    Geometry geometry; std::vector<Rig> rigs; Mesh bodies[3], pelts[3], scenery[lookCount][3], shrub, fish, powers[3], flags[2], spire, ribbon;
+    Geometry geometry; std::vector<Rig> rigs; Mesh bodies[3], pelts[3], scenery[2][lookCount][3], shrub[2], fish, powers[3], flags[2], spire[2], ribbon;      // [1] is for the overgrown city
     Models(Gpu &, AAssetManager *);
 };
 
@@ -29,7 +29,7 @@ class World {
     struct Node { V3 lo, hi; float x, z, size; int children[4], count; };
     struct Prop { int mesh; Instance at; };
     friend class Renderer; static constexpr float rowSize = 32;
-    Gpu &gpu; const Course &course; Theme theme; Geometry geometry; Mesh paint, structures, gates[2], peaks; Image height, baked, mask; VkDescriptorPool pool = 0; VkDescriptorSet set = 0;
+    Gpu &gpu; const Course &course; Theme theme; Geometry geometry; Mesh paint, gates[2], peaks; std::vector<Mesh> structures, details, towers; Image height, baked, mask; VkDescriptorPool pool = 0; VkDescriptorSet set = 0;
     std::vector<Node> nodes; std::vector<int> roots; std::vector<Prop> props; std::vector<std::vector<Obstacle>> rows; std::vector<std::vector<Instance>> shrubs;
     int addNode(float x, float z, float size); void buildProps(); std::vector<uint8_t> masks() const;
 public:

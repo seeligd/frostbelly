@@ -47,6 +47,7 @@ Theme::Theme(Sky sky) {
         case Sky::moonlit: sun = {0.34f, 0.50f, -0.80f}; power = 0.44f; sunColor = {0.66f, 0.80f, 1}; ambient = {0.034f, 0.066f, 0.165f}; horizon = {0.050f, 0.090f, 0.215f}; clouds = 0.08f; glow = {0.12f, 0.17f, 0.32f}; zenith = {0.008f, 0.018f, 0.070f}; night = 0.5f; break;
         case Sky::twilight: sun = {0.60f, 0.34f, -0.74f}; power = 0.46f; sunColor = {0.95f, 0.56f, 0.66f}; ambient = {0.092f, 0.135f, 0.315f}; horizon = {0.115f, 0.135f, 0.350f}; clouds = 0.18f; glow = {0.46f, 0.20f, 0.30f}; zenith = {0.012f, 0.024f, 0.115f}; night = 0.2f; break;
         case Sky::ember: sun = {-0.50f, 0.32f, -0.80f}; power = 0.82f; sunColor = {1, 0.45f, 0.24f}; ambient = {0.080f, 0.082f, 0.215f}; horizon = {0.220f, 0.130f, 0.280f}; clouds = 0.26f; glow = {0.82f, 0.25f, 0.11f}; zenith = {0.040f, 0.040f, 0.170f}; night = 0.08f; break;
+        case Sky::jungle: sun = {-0.50f, 0.60f, -0.62f}; power = 1.40f; sunColor = {1, 0.91f, 0.72f}; ambient = {0.125f, 0.225f, 0.215f}; horizon = {0.215f, 0.430f, 0.425f}; clouds = 0.90f; glow = {0.52f, 0.64f, 0.50f}; zenith = {0.075f, 0.300f, 0.350f}; haze = 270; flakes = 420; break;
         case Sky::aurora: sun = {-0.42f, 0.62f, -0.66f}; power = 0.52f; sunColor = {0.62f, 0.80f, 1}; ambient = {0.045f, 0.120f, 0.200f}; horizon = {0.055f, 0.135f, 0.230f}; clouds = 0.10f; glow = {0.10f, 0.20f, 0.30f}; zenith = {0.006f, 0.014f, 0.050f}; night = 1; break;
     }
     sun = normalize(sun);

@@ -78,6 +78,11 @@ enum Capture {
             let eye = V3(course.center(d), course.surface(x: course.center(d), z: -d).height + 7, -d), at = V3(course.center(d + 26), course.surface(x: course.center(d + 26), z: -d - 26).height, -d - 26)
             game.cameraOverride = { _ in (eye, simd_normalize(at - eye), 1.0) }
         }
+        // A close look at something beside the run: `--at distance,offset`.
+        if let k = args.firstIndex(of: "--at") {
+            let p = args[k + 1].split(separator: ",").compactMap { Float($0) }, x = course.center(p[0]) + p[1], at = V3(x, course.surface(x: x, z: -p[0]).height + 1.2, -p[0]), eye = at + V3(p[1] > 0 ? -5 : 5, 1.6, 6)
+            game.cameraOverride = { _ in (eye, simd_normalize(at - eye), 0.8) }
+        }
         if args.contains("--signature") {
             let pilot = Autopilot()
             game.script = { s in

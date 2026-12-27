@@ -3,7 +3,7 @@ import simd
 import SnowCore
 
 /// Matches `MeshVertex` in Shaders.metal (32 bytes).
-struct MeshVertex {
+struct MeshVertex: Hashable {
     var px: Float, py: Float, pz: Float
     var nx: Float, ny: Float, nz: Float
     var color: SIMD4<UInt8>
@@ -47,6 +47,21 @@ struct MeshData {
                 indices += s > 0 ? [i, i + 1, i + 2, i, i + 2, i + 3] : [i, i + 2, i + 1, i, i + 3, i + 2]
             }
         }
+    }
+
+    /// Cuts a mesh in world space into stretches of `Course.stretch` metres down the hill, so that only those nearby are drawn.
+    /// `small` picks the triangles too small to see from far away, or the rest. Shared corners are stored once.
+    func stretches(_ count: Int, small: Bool?) -> [MeshData] {
+        var out = [MeshData](repeating: MeshData(), count: count), seen = [[MeshVertex: UInt32]](repeating: [:], count: count)
+        for t in stride(from: 0, to: indices.count, by: 3) {
+            let v = (0..<3).map { vertices[Int(indices[t + $0])] }, p = v.map(\.position), size = max(simd_distance(p[0], p[1]), max(simd_distance(p[1], p[2]), simd_distance(p[2], p[0])))
+            if let small, (size < 0.95) != small { continue }
+            let k = min(count - 1, max(0, Int(-p[0].z / Course.stretch)))
+            for x in v {
+                if let i = seen[k][x] { out[k].indices.append(i) } else { let i = UInt32(out[k].vertices.count); seen[k][x] = i; out[k].vertices.append(x); out[k].indices.append(i) }
+            }
+        }
+        return out
     }
 
     /// Turns every triangle counter-clockwise as seen from outside, judged by its vertex normals.
@@ -153,6 +168,7 @@ enum Models {
 
     /// A ring of peaks 1-2.3 km away, relative to the camera.
     static func mountains(_ land: Landscape) -> MeshData {
+        if land.overgrown { return Overgrown.skyline() }
         let around = 640, out = 64, shift = Float(land.peaks) * 3.7
         func point(_ i: Int, _ j: Int) -> V3 {
             let a = Float(i % around) / Float(around) * 2 * .pi, t = Float(j) / Float(out - 1), r = 950 + 1350 * t
@@ -182,6 +198,7 @@ enum Models {
 
     /// Blue dye across each jump, so the lip reads against white snow. Built in world space.
     static func kickerPaint(_ course: Course) -> MeshData {
+        if course.spec.landscape.overgrown { return Overgrown.ramps(course) }
         var m = MeshData(); let blue = rgb(0.03, 0.22, 0.75)
         for k in course.kickers {
             for (d, w) in [(k.d - 0.75, Float(0.42)), (k.d - k.length * 0.5, 0.16)] {

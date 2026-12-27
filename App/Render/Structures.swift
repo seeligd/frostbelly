@@ -7,6 +7,7 @@ enum Structures {
     private static let ice = V3(0.50, 0.74, 0.90), deep = V3(0.16, 0.42, 0.66), frost = V3(0.84, 0.93, 0.99)
 
     static func build(_ course: Course) -> MeshData {
+        if course.spec.landscape.overgrown { return Overgrown.build(course) }
         var m = MeshData()
         for d in course.decks { bridge(d, &m) }
         for p in course.spec.pits where p.bridge == nil { warn(course, p, &m) }
@@ -24,7 +25,7 @@ enum Structures {
     }
 
     /// A box along `a` to `b`: `half` wide to each side, `thick` down from the top.
-    private static func beam(_ m: inout MeshData, _ a: V3, _ b: V3, half: Float, thick: Float, _ color: V4, gloss: UInt8 = 25) {
+    static func beam(_ m: inout MeshData, _ a: V3, _ b: V3, half: Float, thick: Float, _ color: V4, gloss: UInt8 = 25) {
         let along = simd_normalize(b - a), side = simd_normalize(simd_cross(along, abs(along.y) > 0.9 ? V3(1, 0, 0) : V3(0, 1, 0))), up = simd_cross(side, along)
         let s = side * half, t = up * thick
         func face(_ p: [V3], _ n: V3) { quad(&m, p, [n, n, n, n], [color, color, color, color], gloss: gloss) }
@@ -59,7 +60,7 @@ enum Structures {
     static func color(_ s: Branch.Style) -> V3 { switch s { case .easy: V3(0.10, 0.62, 0.30); case .fish: V3(1.0, 0.62, 0.06); case .fast: V3(0.92, 0.12, 0.10) } }
 
     /// A tall post with an arrow each way, standing where a route leaves the run.
-    private static func sign(_ course: Course, _ branch: Int, _ foot: V3, _ m: inout MeshData) {
+    static func sign(_ course: Course, _ branch: Int, _ foot: V3, _ m: inout MeshData) {
         let b = course.spec.branches[branch], side: Float = course.lane(branch + 1, -foot.z)!.x > course.center(-foot.z) ? 1 : -1
         beam(&m, foot - V3(0, 0.6, 0), foot + V3(0, 4.3, 0), half: 0.12, thick: 0.24, V4(0.30, 0.16, 0.08, 0.6))
         for (dir, y, c) in [(side, Float(3.9), color(b.style)), (-side, 2.7, color(.easy))] {
@@ -75,7 +76,7 @@ enum Structures {
     }
 
     /// Striped posts and a rope uphill of an open pit, which is otherwise hidden by the slope.
-    private static func warn(_ course: Course, _ p: Pit, _ m: inout MeshData) {
+    static func warn(_ course: Course, _ p: Pit, _ m: inout MeshData) {
         let d = p.d - 2.6, n = 4, feet = (0..<n).map { i -> V3 in
             let x = course.center(d) + p.u + (Float(i) / Float(n - 1) - 0.5) * p.width
             return V3(x, course.surface(x: x, z: -d).height, -d)
@@ -126,7 +127,8 @@ enum Structures {
     }
 
     /// Ice shell with a skylight along the top and a thick rib every few metres.
-    private static func tube(_ course: Course, _ t: Tunnel, _ m: inout MeshData) {
+    static func tube(_ course: Course, _ t: Tunnel, _ m: inout MeshData, colors: (V3, V3, V3) = (deep, ice, frost), gloss: UInt8 = 200) {
+        let (deep, ice, frost) = colors
         var ds: [Float] = []; var d = t.start
         while d < t.end { if course.tunnelPath(d)?.covered == true { ds.append(d) }; d += 1.6 }
         guard ds.count > 3 else { return }
@@ -138,13 +140,13 @@ enum Structures {
         func strip(_ a: Float, _ b: Float, _ k: Int, _ inner: Float, _ outer: Float, _ c: V3, _ c2: V3) {
             for (g, s, col) in [(inner, Float(-1), c), (outer, 1, c2)] {
                 let p = [point(a, k, g), point(a, k + 1, g), point(b, k + 1, g), point(b, k, g)]
-                quad(&m, p.map(\.0), p.map { $0.1 * s }, Array(repeating: V4(col, s > 0 ? 0.8 : 0), count: 4), gloss: 200)
+                quad(&m, p.map(\.0), p.map { $0.1 * s }, Array(repeating: V4(col, s > 0 ? 0.8 : 0), count: 4), gloss: gloss)
             }
         }
         func rim(_ d: Float, _ inner: Float, _ outer: Float, _ facing: Float, _ c: V3) {
             for k in 0..<segments {
                 let p = [point(d, k, inner).0, point(d, k + 1, inner).0, point(d, k + 1, outer).0, point(d, k, outer).0], n = V3(0, 0, facing)
-                quad(&m, p, [n, n, n, n], Array(repeating: V4(c, 0), count: 4), gloss: 160)
+                quad(&m, p, [n, n, n, n], Array(repeating: V4(c, 0), count: 4), gloss: min(gloss, 160))
             }
         }
         for i in 0..<(ds.count - 1) {
@@ -163,6 +165,9 @@ enum Structures {
 }
 
 extension Models {
+    /// Stands in for the spire in the overgrown city.
+    static func brokenColumn() -> MeshData { Overgrown.column(sides: 18, tall: 1, from: -0.05, radius: 0.17, fallen: true) }
+
     /// A cluster of leaning ice crystals, one unit tall.
     static func spire() -> MeshData {
         var m = MeshData(), g = SIMD4<UInt8>(0, 0, 0, 225); g.w = 225

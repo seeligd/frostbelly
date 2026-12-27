@@ -43,7 +43,7 @@ public struct FishLine: Sendable {
     }
 }
 
-public enum Sky: Sendable { case morning, midday, dusk, aurora, dawn, golden, overcast, moonlit, twilight, ember }
+public enum Sky: Sendable { case morning, midday, dusk, aurora, dawn, golden, overcast, moonlit, twilight, ember, jungle }
 
 public struct CourseSpec: Sendable {
     public var id: String, name: String, level: String, sky: Sky, length: Float, seed: Int32
@@ -64,6 +64,7 @@ public struct CourseSpec: Sendable {
     public var branches: [Branch] = [], ribbons: [IceRibbon] = [], ridges: [Ridge] = [], drops: [Drop] = [], islands: [Island] = []
     /// Cabins and snowmen as (distance, offset).
     public var cabins: [SIMD2<Float>] = [], snowmen: [SIMD2<Float>] = []
+    public var ruins: [Ruin] = []
     public var landscape = Landscape()
     /// Raise when the layout changes, so old best times and ghosts are not compared with the new course.
     public var version = 2
@@ -93,6 +94,9 @@ public final class Course: @unchecked Sendable {
     public static let columns = 513                 // 256 m wide
     public static let minX: Float = -128
     public static let startMargin: Float = 40, endMargin: Float = 160
+    /// Large scenery is drawn in stretches this long.
+    public static let stretch: Float = 64
+    public var stretches: Int { Int((length + Self.endMargin) / Self.stretch) + 1 }
 
     public let spec: CourseSpec
     public let rows: Int
@@ -177,6 +181,20 @@ public final class Course: @unchecked Sendable {
                 d += 1
             }
             return nil
+        }
+    }
+
+    /// Where the front wall of a ruin stands: straight, and clear of the run along its whole length.
+    public func front(_ r: Ruin) -> Float {
+        var x = -Float.infinity, d = r.d
+        while d <= r.d + r.length { x = max(x, center(d) * r.side + halfWidth(d)); d += 2 }
+        return (x + r.away) * r.side
+    }
+    private func inRuin(x: Float, d: Float) -> Bool {
+        spec.ruins.contains { r in
+            guard d > r.d - 3, d < r.d + r.length + 3 else { return false }
+            let back = (x - front(r)) * r.side
+            return back > -3 && back < Ruin.depth + 2
         }
     }
 
@@ -325,7 +343,7 @@ public final class Course: @unchecked Sendable {
         for p in pits {
             guard let b = p.bridge else { continue }
             func end(_ d: Float) -> SIMD3<Float> { let x = lane(p.lane, d)!.x + b.u; return SIMD3(x, surface(x: x, z: -d).height + 0.06, -d) }
-            decks.append(Deck(from: end(p.d - 2.5), to: end(p.end + 2.5), half: b.half))
+            decks.append(Deck(from: end(p.d - 2.5), to: end(p.end + 2.5), half: b.half, bow: -4 * p.sag))
         }
     }
 
@@ -459,6 +477,7 @@ public final class Course: @unchecked Sendable {
         for a in spec.arches { for s in [Float(-1), 1] { place(.spire, x: center(a) + s * halfWidth(a) * 0.88, d: a, size: 3.6, variant: s > 0 ? 0.2 : 0.7) } }
         for c in spec.cabins { place(.cabin, x: center(c.x) + c.y, d: c.x, size: 1, variant: 0.25 * Noise.hash(Int32(c.x), Int32(c.y), 9) + (c.y < 0 ? 0 : 0.5)) }
         for c in spec.snowmen { place(.snowman, x: center(c.x) + c.y, d: c.x, size: 1, variant: 0.42 + 0.16 * Noise.hash(Int32(c.x), Int32(c.y), 9)) }
+        for r in spec.ruins { let x = front(r) + r.side * 1.3; for k in 0...Int(r.length / 2) { place(.hidden, x: x, d: r.d + Float(k) * 2, size: 1.3, variant: 0) } }
         for s in spec.islands {
             for k in 0..<Int32(s.trees) {
                 let a = Float(k) / Float(s.trees) * 6.283 + s.d, v = Noise.hash(k, Int32(s.d), 16), r = s.radius * (0.12 + 0.36 * Noise.hash(k, Int32(s.d), 17))
@@ -476,6 +495,7 @@ public final class Course: @unchecked Sendable {
                 let away = outside(x: x, d: d)
                 guard away > 3.5, abs(x) < 125 else { continue }
                 if let t = tunnelPath(d), abs(x - t.x) < 8 { continue }
+                if inRuin(x: x, d: d) { continue }
                 if pits.contains(where: { d > $0.d - 4 && d < $0.end + 4 }), away < 10 { continue }
                 if away < 12, (spec.cabins + spec.snowmen).contains(where: { simd_length(SIMD2(d - $0.x, x - center($0.x) - $0.y)) < 7 }) || forks.contains(where: { simd_length(SIMD2(d - $0.d, x - $0.x)) < 6 }) { continue }
                 let grove = Noise.value(x / 26, d / 26, 13)

@@ -168,6 +168,6 @@ public enum Courses {
         landscape: Landscape(trees: SIMD4(0.25, 0.6, 0, 0.15), rock: SIMD3(0.19, 0.19, 0.24), bare: 0.9, crags: 13, peaks: 29, peakHeight: 1.3))
 
     /// From easiest to hardest.
-    public static let all = [powderMeadow, silverRiver, firstLight, lanternLakes, longWayDown, blueIceCanyon, splitPeak, auroraPlunge, razorbackRidge]
+    public static let all = [powderMeadow, silverRiver, firstLight, lanternLakes, longWayDown, blueIceCanyon, splitPeak, lostCity, auroraPlunge, razorbackRidge]
     public static func named(_ id: String) -> CourseSpec? { all.first { $0.id == id } }
 }

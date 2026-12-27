@@ -65,11 +65,70 @@ float sunShadow(vec3 world, float baked) {
 vec3 shadeObject(vec3 albedo, vec3 N, vec3 world, float gloss, float shadow, float wrapAmount, float rim) {
     vec3 V = normalize(u.camera.xyz - world), sun = u.sun.xyz, H = normalize(V + sun), direct = u.sunColor.rgb * u.sun.w * shadow;
     float wrap = saturate((dot(N, sun) + wrapAmount) / (1.0 + wrapAmount));
-    vec3 ambient = u.ambient.rgb * (0.72 + 0.38 * N.y) + vec3(0.26, 0.29, 0.36) * saturate(0.5 - 0.5 * N.y);
+    vec3 ambient = u.ambient.rgb * (0.72 + 0.38 * N.y) + mix(vec3(0.26, 0.29, 0.36), vec3(0.045, 0.070, 0.035), u.glow.w) * saturate(0.5 - 0.5 * N.y);       // light off the snow, or the leaves
     vec3 col = albedo * (direct * wrap + ambient);
     float fres = pow(1.0 - saturate(dot(N, V)), 4.0);
     col += direct * gloss * 0.9 * pow(saturate(dot(N, H)), mix(10.0, 160.0, gloss)) * (0.3 + 1.5 * gloss);
     return col + (skyGradient(reflect(-V, N)) * 0.35 * gloss + rim * (direct * 0.22 + u.ambient.rgb * 0.35)) * fres;
+}
+
+// Overgrown city
+
+vec3 mossColor(float n) { return mix(vec3(0.018, 0.043, 0.015), vec3(0.088, 0.148, 0.040), n); }
+
+/// Moss, earth and old paving where the snowy courses have snow, and running water where they have ice.
+vec3 wildGround(vec3 world, vec3 V, float dist, vec3 N, float steep, float ice, float powder, float groove, float shadow, float ao) {
+    float deepGreen = smoothstep(0.0, 0.40, powder);       // the undergrowth closes in at the edge of the road
+    vec3 sun = u.sun.xyz, direct = u.sunColor.rgb * u.sun.w * shadow, ambient = (u.ambient.rgb * (0.75 + 0.35 * N.y) + 0.025) * ao;
+    vec4 low = texture(noiseMap, world.xz * 0.031), mid = texture(noiseMap, world.xz * 0.21), fine = texture(noiseMap, world.xz * 0.83);
+    float leaf = saturate(mid.b * 0.45 + fine.b * 0.75 - 0.10);
+    N = normalize(N + vec3(fine.r - 0.5, 0.0, fine.g - 0.5) * 0.7 * (1.0 - smoothstep(30.0, 110.0, dist)));
+    // The run is a trodden road: bright moss, bare earth, and what remains of the paving.
+    vec3 earth = mix(vec3(0.055, 0.042, 0.028), vec3(0.150, 0.118, 0.076), leaf), road = mix(mossColor(leaf) * 1.25, earth, smoothstep(0.40, 0.62, low.b * 0.6 + mid.b * 0.4) * 0.85);
+    vec2 q = world.xz * vec2(0.72, 0.52); q.x += 0.5 * mod(floor(abs(q.y)), 2.0); vec2 cell = floor(q), g = abs(fract(q) - 0.5);
+    float r = hash21(cell), soft = clamp(fwidth(q.x) + fwidth(q.y), 0.02, 0.5), edge = 0.5 - max(g.x, g.y) + (fine.b - 0.5) * 0.07;
+    float slab = smoothstep(0.035, 0.05 + soft, edge) * step(r, 0.25 + 0.85 * smoothstep(0.36, 0.62, low.b)) * (1.0 - smoothstep(0.52, 0.98, leaf + 0.25 * r));
+    road = mix(road, vec3(0.255, 0.255, 0.215) * (0.65 + 0.55 * r) * (0.75 + 0.5 * mid.b), slab * 0.78);
+    vec3 ground = mix(road, mossColor(leaf * 0.8) * vec3(0.66, 0.84, 0.92), deepGreen);
+    ground *= 1.0 - groove * 0.55;
+    vec3 color = ground * (direct * saturate(dot(N, sun) * 0.88 + 0.12) + ambient * 1.15);
+
+    // Broken walls and rubble show where the ground is steep; ledges keep their moss.
+    float bare = smoothstep(0.13, 0.25, steep + (mid.b - 0.5) * 0.14) * max(u.rock.w * smoothstep(0.5, 1.0, powder), smoothstep(0.25, 0.4, steep));
+    if (bare > 0.002) {
+        vec2 side = vec2(world.x + world.z, world.y); vec4 f = texture(noiseMap, side * vec2(0.17, 0.23)), w = texture(noiseMap, side * vec2(0.045, 0.02));
+        float layer = world.y * 0.9, joint = smoothstep(0.0, 0.10, abs(fract(layer + f.b * 0.3) - 0.5)) * 0.3 + 0.7;
+        vec3 Nr = normalize(N + vec3(f.r - 0.5, (f.b - 0.5) * 0.5, f.g - 0.5) * 1.0), wall = u.rock.rgb * (0.45 + 0.75 * f.b) * joint;
+        wall = mix(wall, mossColor(leaf), max(smoothstep(0.70, 0.86, Nr.y + (f.b - 0.5) * 0.3), smoothstep(0.46, 0.60, w.b)));
+        color = mix(color, wall * (direct * saturate(dot(Nr, sun) * 0.9 + 0.1) + ambient), bare);
+    }
+    float wet = ice * (1.0 - smoothstep(0.14, 0.24, steep));
+    if (wet > 0.002) {
+        float t = u.camera.w; vec4 a = texture(noiseMap, world.xz * vec2(0.34, 0.10) + vec2(0.0, t * 0.34)), b = texture(noiseMap, world.xz * vec2(0.62, 0.21) + vec2(0.3, t * 0.61));
+        float calm = 1.0 - smoothstep(25.0, 120.0, dist); vec3 Nw = normalize(N + vec3(a.r + b.r - 1.0, 0.0, a.g + b.g - 1.0) * 0.42 * (0.35 + 0.65 * calm)), R = reflect(-V, Nw), H = normalize(V + sun); R.y = abs(R.y);
+        vec3 body = mix(ground * 0.35, vec3(0.020, 0.085, 0.075), 0.65) * (direct * 0.7 + ambient * 1.3);
+        body = mix(body, skyGradient(R) * mix(0.45, 0.85, shadow), saturate(0.07 + 0.93 * pow(1.0 - saturate(dot(Nw, V)), 4.0)));
+        body += direct * 2.4 * pow(saturate(dot(Nw, H)), 220.0);
+        body = mix(body, vec3(0.62, 0.72, 0.66) * (direct * 0.6 + ambient * 1.6), smoothstep(0.62, 0.92, a.b * 0.55 + b.b * 0.45 + steep * 0.7) * 0.42);       // white water
+        color = mix(color, body, wet * 0.94);
+    }
+    return color;
+}
+
+/// Old stonework (1.0) or the windows of a tower (2.0), with creepers climbing over both.
+vec3 wildWall(vec3 albedo, float material, vec3 world, vec3 N, float moss) {
+    float along = abs(N.x) > 0.5 ? world.z : world.x; vec2 p = vec2(along, world.y);
+    float n = texture(noiseMap, p * 0.21).b, fine = texture(noiseMap, p * 0.9).b, creep = texture(noiseMap, p * (material < 1.5 ? vec2(0.060, 0.022) : vec2(0.017, 0.007))).b;
+    if (material < 1.5) {
+        vec2 q = p * vec2(1.05, 2.1); q.x += 0.5 * mod(floor(abs(q.y)), 2.0); vec2 g = abs(fract(q) - 0.5); float soft = fwidth(q.x) + fwidth(q.y), seen = 1.0 - smoothstep(0.5, 1.4, soft);
+        float joint = smoothstep(0.03, 0.07 + soft, min(0.5 - g.x, (0.5 - g.y) * 0.6));
+        albedo *= mix(1.0, mix(0.45, 0.78 + 0.45 * hash21(floor(q)), joint), seen) * (0.72 + 0.56 * n);
+    } else {
+        vec2 q = p / vec2(2.6, 3.6), g = fract(q); float soft = fwidth(q.x) + fwidth(q.y), seen = 1.0 - smoothstep(0.6, 1.6, soft), r = hash21(floor(q));
+        float hole = smoothstep(0.0, 0.04 + soft, min(min(g.x - 0.14, 0.86 - g.x), min(g.y - 0.20, 0.82 - g.y)));
+        albedo *= 0.70 + 0.6 * n; albedo = mix(albedo, r < 0.22 ? vec3(0.16, 0.30, 0.31) : vec3(0.018, 0.034, 0.034), hole * seen); albedo = mix(albedo, albedo * 0.62, 1.0 - seen);
+    }
+    return mix(albedo, mossColor(saturate(fine * 1.1 - 0.05)), smoothstep(0.52, 0.60, creep + (fine - 0.5) * 0.22) * saturate(moss * 1.4));
 }
 #endif
 
@@ -120,6 +179,11 @@ void main() {
     N = normalize(N + vec3(f.r - 0.5, 0, f.g - 0.5) * 0.9 + vec3(n.r - 0.5, 0, n.g - 0.5) * 0.6);
     float lit = smoothstep(-0.05, 0.55, dot(N, u.sun.xyz)), rock = 1.0 - smoothstep(0.50, 0.66, N.y + (f.b - 0.5) * 0.5 + (n.b - 0.5) * 0.3), away = length(local.xz);
     vec3 albedo = mix(vec3(0.92, 0.94, 1.0), mix(vec3(0.20, 0.21, 0.27), u.rock.rgb, 0.6) * (0.75 + 0.5 * texture(noiseMap, vec2(local.y * 0.006, 0.3)).b), rock);
+    if (u.glow.w > 0.5) {       // the far towers of the lost city
+        vec3 G = normalize(N0); vec2 q = vec2(abs(G.x) > 0.5 ? local.z : local.x, local.y) / vec2(11, 15), g = fract(q);
+        float hole = step(0.16, g.x) * step(g.x, 0.84) * step(0.22, g.y) * step(g.y, 0.80) * step(abs(G.y), 0.5), green = smoothstep(0.50, 0.66, texture(noiseMap, q * vec2(0.045, 0.02)).b);
+        lit = saturate(dot(G, u.sun.xyz)); albedo = mix(vec3(0.30, 0.34, 0.31) * (1.0 - 0.62 * hole), vec3(0.07, 0.13, 0.05), green * 0.8);
+    }
     vec3 col = albedo * (u.sunColor.rgb * u.sun.w * 0.80 * lit + u.ambient.rgb * 1.15);
     float fog = 0.36 + 0.22 * smoothstep(1100.0, 2200.0, away) + 0.42 * (1.0 - smoothstep(-230.0, 40.0, local.y)) + 1.0 - smoothstep(960.0, 1080.0, away);
     color = vec4(mix(col, fogColor(dir), saturate(fog)), 1);
@@ -148,7 +212,7 @@ void main() {
     vec4 n1 = texture(noiseMap, world.xz * 0.055), n2 = texture(noiseMap, world.xz * vec2(0.31, 0.23));
     vec2 ripple = ((n1.rg - 0.5) * 0.34 + (n2.rg - 0.5) * 0.36 * (1.0 - smoothstep(20.0, 90.0, dist))) * mix(0.55, 1.25, powder) * (1.0 - ice * 0.86);
     float line = (world.x + world.z * 0.06) * 2.0 * PI / 0.30;
-    ripple.x += cos(line) * 0.16 * (1.0 - smoothstep(0.5, 2.2, fwidth(line))) * (1.0 - powder) * (1.0 - ice) * smoothstep(0.35, 0.6, n1.b);
+    ripple.x += cos(line) * 0.16 * (1.0 - smoothstep(0.5, 2.2, fwidth(line))) * (1.0 - powder) * (1.0 - ice) * smoothstep(0.35, 0.6, n1.b) * (1.0 - u.glow.w);
 
     // Carved grooves.
     vec2 tuv = vec2(world.x / 128.0 + 0.5, world.z / 64.0); float groove = 0.0, behind = world.z - u.trail.x;
@@ -161,6 +225,8 @@ void main() {
     N = normalize(N + vec3(ripple.x, 0, ripple.y));
 
     float shadow = min(b.z, sunShadow(world + N * 0.05, m.r)), ao = b.w * mix(0.55, 1.0, m.g) * (1.0 - groove * 0.35), NL = dot(N, sun); vec3 H = normalize(V + sun);
+    if (u.glow.w > 0.5) { color = vec4(applyFog(wildGround(world, V, dist, N, 1.0 - level, ice, powder, groove, shadow, ao), world), 1); return; }
+
     // Snow: light scatters inside it, so shading wraps and shadows glow blue.
     float wrap = saturate((NL + 0.22) / 1.22);
     vec3 direct = u.sunColor.rgb * u.sun.w * shadow, ambient = u.ambient.rgb * ao * (0.75 + 0.35 * N.y) + vec3(0.05, 0.04, 0.035) * ao;
@@ -211,14 +277,14 @@ vec3 place(out vec3 n) {
 #endif
 #ifdef objectVertex
 OUT(0) vec3 world; OUT(1) vec3 N0; OUT(2) vec4 tint; OUT(3) vec3 local; OUT(4) flat vec3 look;     // look: gloss, variant, glow
-OUT(5) float gloss;
-void main() { world = place(N0); tint = tone; local = position; look = vec3(0, size.z, size.w); gloss = float(extra.w) / 255.0; gl_Position = u.viewProj * vec4(world, 1); }
+OUT(5) float gloss; OUT(6) flat float material;
+void main() { material = float(extra.x); world = place(N0); tint = tone; local = position; look = vec3(0, size.z, size.w); gloss = float(extra.w) / 255.0; gl_Position = u.viewProj * vec4(world, 1); }
 #endif
 #ifdef objectShadowVertex
 void main() { vec3 n; gl_Position = u.shadow[int(push.value.x)] * vec4(place(n), 1); gl_Position.z = max(gl_Position.z, 0.0); }      // things behind the light still cast
 #endif
 #ifdef objectFragment
-OUT(0) vec3 world; OUT(1) vec3 N0; OUT(2) vec4 tint; OUT(3) vec3 local; OUT(4) flat vec3 look; OUT(5) float gloss; layout(location = 0) out vec4 color;
+OUT(0) vec3 world; OUT(1) vec3 N0; OUT(2) vec4 tint; OUT(3) vec3 local; OUT(4) flat vec3 look; OUT(5) float gloss; OUT(6) flat float material; layout(location = 0) out vec4 color;
 void main() {
     vec3 N = normalize(N0); float shadow = sunShadow(world + N * 0.12, 1.0), glow = look.z; vec3 albedo = tint.rgb * (0.82 + 0.36 * look.y);
     if (glow < 0.0) albedo *= u.rock.rgb * 2.0;       // rocks match the cliffs of their course
@@ -235,7 +301,10 @@ void main() {
         albedo = mix(vec3(0.80, 0.55, 0.16), albedo, smoothstep(0.029 - aa, 0.029 + aa, e)); albedo = mix(vec3(0.01, 0.01, 0.015), albedo, smoothstep(0.018 - aa, 0.018 + aa, e));
     }
     float cover = smoothstep(0.56, 0.72, N.y * 0.60 + n * 0.42) * tint.a;       // tint.a says how readily snow settles here
-    albedo = mix(albedo, vec3(0.92, 0.95, 1.0), cover);
+    if (u.glow.w > 0.5) {
+        if (material > 0.5) albedo = wildWall(albedo, material, world, N, tint.a);
+        cover = smoothstep(0.42, 0.62, N.y * 0.42 + n * 0.50) * tint.a; albedo = mix(albedo, mossColor(texture(noiseMap, world.xz * 0.8 + world.y * 0.5).b), cover);
+    } else albedo = mix(albedo, vec3(0.92, 0.95, 1.0), cover);
     vec3 col = shadeObject(albedo, N, world, gloss * (1.0 - cover), shadow, mix(0.25, 0.4, cover), 0.5);
     if (gloss > 0.98) col += tint.rgb * mix(0.9, 2.2, u.zenith.w);       // lamplight
     col += albedo * max(glow, 0.0) * (0.55 + 0.25 * sin(u.camera.w * 4.0 + world.z));
@@ -324,19 +393,22 @@ void main() {
 OUT(0) vec2 uv; OUT(1) vec4 tint; OUT(2) vec3 world;
 void main() {
     uv = vec2(gl_VertexIndex & 1, gl_VertexIndex >> 1) * 2.0 - 1.0; float f = float(gl_InstanceIndex), t = u.camera.w; const float box = 26.0;
-    vec3 r = vec3(hash21(vec2(f, 1.7)), hash21(vec2(f, 5.1)), hash21(vec2(f, 9.3))), p = r * box + vec3(sin(t * 0.7 + f) * 0.5 + t * 0.8, -t * (1.1 + r.x), cos(t * 0.6 + f) * 0.5);
+    vec3 r = vec3(hash21(vec2(f, 1.7)), hash21(vec2(f, 5.1)), hash21(vec2(f, 9.3))), p = r * box + vec3(sin(t * 0.7 + f) * 0.5 + t * 0.8, -t * (1.1 + r.x) * (1.0 - 0.88 * u.glow.w), cos(t * 0.6 + f) * 0.5);
     p = u.camera.xyz + (fract((p - u.camera.xyz) / box) - 0.5) * box; float dist = distance(p, u.camera.xyz);
-    world = p + (u.camRight.xyz * uv.x + u.camUp.xyz * uv.y) * (0.012 + 0.014 * r.y); tint = vec4(1, 1, 1, smoothstep(0.8, 3.0, dist) * (1.0 - smoothstep(9.0, 13.0, dist)) * 0.65); gl_Position = u.viewProj * vec4(world, 1);
+    world = p + (u.camRight.xyz * uv.x + u.camUp.xyz * uv.y) * (0.012 + 0.014 * r.y); tint = vec4(1, 1, 1, smoothstep(0.8, 3.0, dist) * (1.0 - smoothstep(9.0, 13.0, dist)) * 0.65);
+    if (u.glow.w > 0.5) tint = vec4(1.5, 1.5, 0.7, tint.a * max(0.0, 0.38 + 0.54 * sin(t * 1.3 + f)));       // pollen drifting in the light
+    gl_Position = u.viewProj * vec4(world, 1);
 }
 #endif
 #ifdef particleFragment
 OUT(0) vec2 uv; OUT(1) vec4 tint; OUT(2) vec3 world; layout(location = 0) out vec4 color;
 void main() {
     float r = length(uv); if (r > 1.0) discard;
+    vec3 tone = u.glow.w > 0.5 && tint.r <= 1.0 ? tint.rgb * vec3(0.34, 0.36, 0.17) : tint.rgb;       // torn moss, not snow
     float a = 1.0 - r * r; a *= a * tint.a; vec3 V = normalize(world - u.camera.xyz);
     // Lit tops and blue undersides keep spray readable against white snow.
     vec3 light = u.ambient.rgb * 1.15 + mix(0.12, 1.0, smoothstep(-0.9, 0.7, uv.y)) * u.sunColor.rgb * u.sun.w * (0.46 + 0.6 * pow(saturate(dot(V, u.sun.xyz)), 5.0));
-    color = vec4(applyFog(tint.rgb * light, world) * a, a);
+    color = vec4(applyFog(tone * light, world) * a, a);
 }
 #endif
 

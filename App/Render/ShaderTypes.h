@@ -18,7 +18,7 @@ typedef struct {
     vector_float4 sunColor;     // rgb
     vector_float4 ambient;      // rgb, haze distance
     vector_float4 horizon;      // rgb away from the sun, cloud brightness
-    vector_float4 glow;         // rgb of the horizon towards the sun
+    vector_float4 glow;         // rgb of the horizon towards the sun, 1 in the overgrown city
     vector_float4 zenith;       // rgb, night 0...1
     vector_float4 rock;         // rgb, how much bare rock shows on steep ground
 } FrameUniforms;

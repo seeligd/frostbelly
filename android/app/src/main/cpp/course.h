@@ -10,7 +10,7 @@ struct Section { float d, slope, center, half, wall, moguls; };
 struct Kicker { float d, u, width, length, height; int lane = 0; };
 struct IcePatch { float d, u, radiusD, radiusU; int lane = 0; };
 struct FishLine { float d, u; int count; float spacing, drift, lift; bool tunnel; int lane = 0; };
-struct Pit { float d, length, u, width; bool bridged; float bridgeU, bridgeHalf; int lane = 0; float end() const { return d + length; } };
+struct Pit { float d, length, u, width; bool bridged; float bridgeU, bridgeHalf, sag; int lane = 0; float end() const { return d + length; } };
 struct IceRibbon { float from, to, cover; };
 struct Power { int kind; float d, u; };
 struct Ridge {
@@ -20,7 +20,8 @@ struct Ridge {
 struct Drop { float d, height; };
 struct Island { float d, u, radius, height; int trees; };
 struct Tunnel { float start, end, side, offset; static constexpr float half = 4.4f, headroom = 6.4f; };
-struct Landscape { V4 trees; V3 rock; float bare, crags; int peaks; float peakHeight; };
+struct Landscape { V4 trees; V3 rock; float bare, crags; int peaks; float peakHeight; bool overgrown; };
+struct Ruin { float d, side, away, length; int floors; static constexpr float depth = 7; };
 struct PathNode { float d, x, width; };
 enum class Style { easy, fish, fast };
 struct Branch {
@@ -28,14 +29,14 @@ struct Branch {
     std::vector<PathNode> path; std::vector<Kicker> kickers; std::vector<IcePatch> ice; std::vector<IceRibbon> ribbons; std::vector<FishLine> fish;
     std::vector<V3> rocks, trees; std::vector<Power> powers; std::vector<Pit> pits;
 };
-enum class Sky { morning, midday, dusk, aurora, dawn, golden, overcast, moonlit, twilight, ember };
+enum class Sky { morning, midday, dusk, aurora, dawn, golden, overcast, moonlit, twilight, ember, jungle };
 
 struct CourseSpec {
     std::string id, name, level, recordKey; Sky sky; float length; int32_t seed; float treeDensity, sideSlope;
     std::vector<Section> sections; std::vector<Kicker> kickers; std::vector<IcePatch> ice; std::vector<FishLine> fish;
     std::vector<V3> rocks, trees; std::vector<Power> powers; std::vector<Pit> pits; std::optional<Tunnel> tunnel;
     std::vector<float> arches; std::vector<V3> spires; std::vector<IceRibbon> ribbons; std::vector<Ridge> ridges; std::vector<Drop> drops;
-    std::vector<Island> islands; std::vector<V2> cabins, snowmen; Landscape landscape; std::vector<Branch> branches;
+    std::vector<Island> islands; std::vector<V2> cabins, snowmen; std::vector<Ruin> ruins; Landscape landscape; std::vector<Branch> branches;
     static std::vector<CourseSpec> read(Reader &);
 };
 
@@ -52,14 +53,14 @@ struct Fork { int branch; float x, d; };
 
 /// A bridge deck: a second surface above the terrain.
 struct Deck {
-    V3 from, to; float half;
-    V3 point(float t) const { return lerp(from, to, t) + V3{0, t * (1 - t), 0}; }
+    V3 from, to; float half, bow;       // bow: four times the height of the middle above a straight line
+    V3 point(float t) const { return lerp(from, to, t) + V3{0, bow * t * (1 - t), 0}; }
     std::optional<Surface> surface(float x, float z) const;
 };
 
 class Course {
 public:
-    static constexpr float spacing = 0.5f, minX = -128, startMargin = 40, endMargin = 160;
+    static constexpr float spacing = 0.5f, minX = -128, startMargin = 40, endMargin = 160, stretch = 64;       // large scenery is drawn in stretches this long
     static constexpr int columns = 513;       // 256 m wide
 
     const CourseSpec spec; int rows;
@@ -77,6 +78,7 @@ public:
     NearLane nearestLane(float x, float d) const;
     float outside(float x, float d) const { auto l = nearestLane(x, d); return std::fabs(x - l.x) - l.half; }
     float apart(int i, float d) const;
+    float front(const Ruin &) const;
     std::vector<Fork> forks() const;
     Surface surface(float x, float z) const;
     Surface ground(float x, float z, float y) const;
@@ -99,6 +101,7 @@ private:
         int c = bucket(z); for (int i = std::max(0, c - 1); i <= std::min(int(b.size()) - 1, c + 1); i++) for (int o : b[i]) body(o);
     }
     Section section(float d) const;
+    bool inRuin(float x, float d) const;
     float pitMask(float x, float d) const;
     float rideHeight(float x, float d) const;
     float rawHeight(float x, float d, bool withPits = true) const;

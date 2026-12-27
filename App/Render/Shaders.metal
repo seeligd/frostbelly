@@ -101,6 +101,12 @@ fragment float4 mountainFragment(MountainOut in [[stage_in]], constant FrameUnif
     float lit = smoothstep(-0.05, 0.55, dot(N, sun));
     float rock = smoothstep(0.66, 0.50, N.y + (f.b - 0.5) * 0.5 + (n.b - 0.5) * 0.3);
     float3 albedo = mix(float3(0.92, 0.94, 1.0), mix(float3(0.20, 0.21, 0.27), u.rock.rgb, 0.6) * (0.75 + 0.5 * noise.sample(linearRepeat, float2(in.local.y * 0.006, 0.3)).b), rock);
+    if (u.glow.w > 0.5) {       // the far towers of the lost city
+        float3 G = normalize(in.normal); float2 q = float2(abs(G.x) > 0.5 ? in.local.z : in.local.x, in.local.y) / float2(11, 15), g = fract(q);
+        float hole = step(0.16, g.x) * step(g.x, 0.84) * step(0.22, g.y) * step(g.y, 0.80) * step(abs(G.y), 0.5);
+        float green = smoothstep(0.50, 0.66, noise.sample(linearRepeat, q * float2(0.045, 0.02)).b);
+        N = G; lit = saturate(dot(G, sun)); albedo = mix(float3(0.30, 0.34, 0.31) * (1 - 0.62 * hole), float3(0.07, 0.13, 0.05), green * 0.8);
+    }
     float3 c = albedo * (u.sunColor.rgb * u.sun.w * 0.80 * lit + u.ambient.rgb * 1.15);
     float fog = 0.36 + 0.22 * smoothstep(1100, 2200, length(in.local.xz)) + 0.42 * smoothstep(40, -230, in.local.y) + smoothstep(1080, 960, length(in.local.xz));
     return float4(mix(c, fogColor(dir, u), saturate(fog)), 1);
@@ -163,6 +169,65 @@ static float sunShadow(depth2d_array<float> map, constant FrameUniforms &u, floa
     return mix(mix(baked, s1, in1), s0, in0);
 }
 
+// MARK: Overgrown city
+
+static float3 mossColor(float n) { return mix(float3(0.018, 0.043, 0.015), float3(0.088, 0.148, 0.040), n); }
+
+/// Moss, earth and old paving where the snowy courses have snow, and running water where they have ice.
+static float3 wildGround(float3 world, float3 V, float dist, float3 N, float steep, float ice, float powder, float groove, float shadow, float ao, texture2d<float> noise, constant FrameUniforms &u) {
+    float deepGreen = smoothstep(0.0, 0.40, powder);       // the undergrowth closes in at the edge of the road
+    float3 sun = u.sun.xyz, direct = u.sunColor.rgb * u.sun.w * shadow, ambient = (u.ambient.rgb * (0.75 + 0.35 * N.y) + 0.025) * ao;
+    float4 low = noise.sample(linearRepeat, world.xz * 0.031), mid = noise.sample(linearRepeat, world.xz * 0.21), fine = noise.sample(linearRepeat, world.xz * 0.83);
+    float leaf = saturate(mid.b * 0.45 + fine.b * 0.75 - 0.10);
+    N = normalize(N + float3(fine.r - 0.5, 0, fine.g - 0.5) * 0.7 * (1 - smoothstep(30, 110, dist)));
+    // The run is a trodden road: bright moss, bare earth, and what remains of the paving.
+    float3 earth = mix(float3(0.055, 0.042, 0.028), float3(0.150, 0.118, 0.076), leaf), road = mix(mossColor(leaf) * 1.25, earth, smoothstep(0.40, 0.62, low.b * 0.6 + mid.b * 0.4) * 0.85);
+    float2 q = world.xz * float2(0.72, 0.52); q.x += 0.5 * fmod(floor(abs(q.y)), 2.0); float2 cell = floor(q), g = abs(fract(q) - 0.5);
+    float r = hash21(cell), soft = clamp(fwidth(q.x) + fwidth(q.y), 0.02, 0.5), edge = 0.5 - max(g.x, g.y) + (fine.b - 0.5) * 0.07;
+    float slab = smoothstep(0.035, 0.05 + soft, edge) * step(r, 0.25 + 0.85 * smoothstep(0.36, 0.62, low.b)) * (1 - smoothstep(0.52, 0.98, leaf + 0.25 * r));
+    road = mix(road, float3(0.255, 0.255, 0.215) * (0.65 + 0.55 * r) * (0.75 + 0.5 * mid.b), slab * 0.78);
+    float3 ground = mix(road, mossColor(leaf * 0.8) * float3(0.66, 0.84, 0.92), deepGreen);
+    ground *= 1 - groove * 0.55;
+    float3 color = ground * (direct * saturate(dot(N, sun) * 0.88 + 0.12) + ambient * 1.15);
+
+    // Broken walls and rubble show where the ground is steep; ledges keep their moss.
+    float bare = smoothstep(0.13, 0.25, steep + (mid.b - 0.5) * 0.14) * max(u.rock.w * smoothstep(0.5, 1.0, powder), smoothstep(0.25, 0.4, steep));
+    if (bare > 0.002) {
+        float2 side = float2(world.x + world.z, world.y); float4 f = noise.sample(linearRepeat, side * float2(0.17, 0.23)), w = noise.sample(linearRepeat, side * float2(0.045, 0.02));
+        float course = world.y * 0.9, joint = smoothstep(0.0, 0.10, abs(fract(course + f.b * 0.3) - 0.5)) * 0.3 + 0.7;
+        float3 Nr = normalize(N + float3(f.r - 0.5, (f.b - 0.5) * 0.5, f.g - 0.5) * 1.0), wall = u.rock.rgb * (0.45 + 0.75 * f.b) * joint;
+        wall = mix(wall, mossColor(leaf), max(smoothstep(0.70, 0.86, Nr.y + (f.b - 0.5) * 0.3), smoothstep(0.46, 0.60, w.b)));
+        color = mix(color, wall * (direct * saturate(dot(Nr, sun) * 0.9 + 0.1) + ambient), bare);
+    }
+    float wet = ice * (1 - smoothstep(0.14, 0.24, steep));
+    if (wet > 0.002) {
+        float t = u.camera.w; float4 a = noise.sample(linearRepeat, world.xz * float2(0.34, 0.10) + float2(0, t * 0.34)), b = noise.sample(linearRepeat, world.xz * float2(0.62, 0.21) + float2(0.3, t * 0.61));
+        float calm = 1 - smoothstep(25, 120, dist); float3 Nw = normalize(N + float3(a.r + b.r - 1, 0, a.g + b.g - 1) * 0.42 * (0.35 + 0.65 * calm)), R = reflect(-V, Nw), H = normalize(V + sun); R.y = abs(R.y);
+        float3 body = mix(ground * 0.35, float3(0.020, 0.085, 0.075), 0.65) * (direct * 0.7 + ambient * 1.3);
+        body = mix(body, skyGradient(R, u) * mix(0.45, 0.85, shadow), saturate(0.07 + 0.93 * pow(1 - saturate(dot(Nw, V)), 4.0)));
+        body += direct * 2.4 * pow(saturate(dot(Nw, H)), 220.0);
+        body = mix(body, float3(0.62, 0.72, 0.66) * (direct * 0.6 + ambient * 1.6), smoothstep(0.62, 0.92, a.b * 0.55 + b.b * 0.45 + steep * 0.7) * 0.42);       // white water
+        color = mix(color, body, wet * 0.94);
+    }
+    return color;
+}
+
+/// Old stonework (1) or the windows of a tower (2), with creepers climbing over both.
+static float3 wildWall(float3 albedo, float material, float3 world, float3 N, float moss, texture2d<float> noise) {
+    float along = abs(N.x) > 0.5 ? world.z : world.x; float2 p = float2(along, world.y);
+    float n = noise.sample(linearRepeat, p * 0.21).b, fine = noise.sample(linearRepeat, p * 0.9).b, creep = noise.sample(linearRepeat, p * (material < 1.5 ? float2(0.060, 0.022) : float2(0.017, 0.007))).b;
+    if (material < 1.5) {
+        float2 q = p * float2(1.05, 2.1); q.x += 0.5 * fmod(floor(abs(q.y)), 2.0); float2 g = abs(fract(q) - 0.5); float soft = fwidth(q.x) + fwidth(q.y), seen = 1 - smoothstep(0.5, 1.4, soft);
+        float joint = smoothstep(0.03, 0.07 + soft, min(0.5 - g.x, (0.5 - g.y) * 0.6));
+        albedo *= mix(1.0, mix(0.45, 0.78 + 0.45 * hash21(floor(q)), joint), seen) * (0.72 + 0.56 * n);
+    } else {
+        float2 q = p / float2(2.6, 3.6), g = fract(q); float soft = fwidth(q.x) + fwidth(q.y), seen = 1 - smoothstep(0.6, 1.6, soft), r = hash21(floor(q));
+        float hole = smoothstep(0.0, 0.04 + soft, min(min(g.x - 0.14, 0.86 - g.x), min(g.y - 0.20, 0.82 - g.y)));
+        albedo *= 0.70 + 0.6 * n; albedo = mix(albedo, r < 0.22 ? float3(0.16, 0.30, 0.31) : float3(0.018, 0.034, 0.034), hole * seen); albedo = mix(albedo, albedo * 0.62, 1 - seen);
+    }
+    return mix(albedo, mossColor(saturate(fine * 1.1 - 0.05)), smoothstep(0.52, 0.60, creep + (fine - 0.5) * 0.22) * saturate(moss * 1.4));
+}
+
 // MARK: Terrain
 
 struct TerrainOut { float4 position [[position]]; float3 world; float2 uv; };
@@ -202,7 +267,7 @@ fragment float4 terrainFragment(TerrainOut in [[stage_in]], constant FrameUnifor
     // Groomer corduroy on the run.
     float2 cord = world.xz * float2(1, 0.06);
     float line = (cord.x + cord.y) * 2 * PI / 0.30;
-    float cordFade = (1 - smoothstep(0.5, 2.2, fwidth(line))) * (1 - powder) * (1 - ice) * smoothstep(0.35, 0.6, n1.b);
+    float cordFade = (1 - smoothstep(0.5, 2.2, fwidth(line))) * (1 - powder) * (1 - ice) * smoothstep(0.35, 0.6, n1.b) * (1 - u.glow.w);
     ripple.x += cos(line) * 0.16 * cordFade;
 
     // Carved grooves.
@@ -225,6 +290,11 @@ fragment float4 terrainFragment(TerrainOut in [[stage_in]], constant FrameUnifor
     float ao = b.w * mix(0.55, 1.0, m.g) * (1 - groove * 0.35);
     float NL = dot(N, sun);
     float3 H = normalize(V + sun);
+
+    if (u.glow.w > 0.5) {
+        float level = sqrt(max(0.05, 1 - b.x * b.x - b.y * b.y));
+        return float4(applyFog(wildGround(world, V, dist, N, 1 - level, ice, powder, groove, shadow, ao, noise, u), world, u), 1);
+    }
 
     // Snow: light scatters inside it, so shading wraps and shadows glow blue.
     float wrap = saturate((NL + 0.22) / 1.22);
@@ -281,7 +351,7 @@ fragment float4 terrainFragment(TerrainOut in [[stage_in]], constant FrameUnifor
 
 // MARK: Trees, rocks, fish, gates
 
-struct ObjectOut { float4 position [[position]]; float3 world; float3 normal; float4 color; float gloss; float variant; float glow; float3 local; };
+struct ObjectOut { float4 position [[position]]; float3 world; float3 normal; float4 color; float gloss; float variant; float glow; float3 local; float material; };
 
 static float3 place(MeshVertex v, ObjectInstance o, float time, thread float3 &n) {
     float c = cos(o.positionYaw.w), s = sin(o.positionYaw.w);
@@ -296,7 +366,7 @@ vertex ObjectOut objectVertex(const device MeshVertex *verts [[buffer(1)]], cons
                               constant FrameUniforms &u [[buffer(0)]], uint vid [[vertex_id]], uint iid [[instance_id]]) {
     MeshVertex v = verts[vid]; ObjectInstance o = inst[iid]; float3 n;
     float3 w = place(v, o, u.camera.w, n);
-    return { u.viewProj * float4(w, 1), w, n, float4(v.color) / 255.0, v.extra.w / 255.0f, o.scale.z, o.scale.w, float3(v.position) };
+    return { u.viewProj * float4(w, 1), w, n, float4(v.color) / 255.0, v.extra.w / 255.0f, o.scale.z, o.scale.w, float3(v.position), float(v.extra.x) };
 }
 
 vertex float4 objectShadowVertex(const device MeshVertex *verts [[buffer(1)]], const device ObjectInstance *inst [[buffer(2)]],
@@ -309,7 +379,7 @@ static float3 shadeObject(float3 albedo, float3 N, float3 world, float gloss, fl
     float3 V = normalize(u.camera.xyz - world), sun = u.sun.xyz, H = normalize(V + sun);
     float3 direct = u.sunColor.rgb * u.sun.w * shadow;
     float wrap = saturate((dot(N, sun) + wrapAmount) / (1 + wrapAmount));
-    float3 ambient = u.ambient.rgb * (0.72 + 0.38 * N.y) + float3(0.26, 0.29, 0.36) * saturate(0.5 - 0.5 * N.y);
+    float3 ambient = u.ambient.rgb * (0.72 + 0.38 * N.y) + mix(float3(0.26, 0.29, 0.36), float3(0.045, 0.070, 0.035), u.glow.w) * saturate(0.5 - 0.5 * N.y);       // light off the snow, or the leaves
     float3 c = albedo * (direct * wrap + ambient);
     float fres = pow(1 - saturate(dot(N, V)), 4.0);
     c += direct * gloss * 0.9 * pow(saturate(dot(N, H)), mix(10.0, 160.0, gloss)) * (0.3 + 1.5 * gloss);
@@ -339,7 +409,11 @@ fragment float4 objectFragment(ObjectOut in [[stage_in]], constant FrameUniforms
     // color.a says how readily snow settles on this surface.
     float n = noise.sample(linearRepeat, in.world.xz * 0.21 + in.world.y * 0.13).b;
     float cover = smoothstep(0.56, 0.72, N.y * 0.60 + n * 0.42) * in.color.a;
-    albedo = mix(albedo, float3(0.92, 0.95, 1.0), cover);
+    if (u.glow.w > 0.5) {
+        if (in.material > 0.5) albedo = wildWall(albedo, in.material, in.world, N, in.color.a, noise);
+        cover = smoothstep(0.42, 0.62, N.y * 0.42 + n * 0.50) * in.color.a;
+        albedo = mix(albedo, mossColor(noise.sample(linearRepeat, in.world.xz * 0.8 + in.world.y * 0.5).b), cover);
+    } else albedo = mix(albedo, float3(0.92, 0.95, 1.0), cover);
     float3 c = shadeObject(albedo, N, in.world, in.gloss * (1 - cover), shadow, mix(0.25, 0.4, cover), 0.5, u);
     if (in.gloss > 0.98) c += in.color.rgb * mix(0.9, 2.2, u.zenith.w);       // lamplight
     c += albedo * max(in.glow, 0.0) * (0.55 + 0.25 * sin(u.camera.w * 4 + in.world.z));
@@ -452,9 +526,13 @@ vertex ParticleOut snowfallVertex(uint vid [[vertex_id]], uint iid [[instance_id
     float2 q = float2(vid & 1, vid >> 1) * 2 - 1;
     float f = float(iid), t = u.camera.w; const float box = 26;
     float3 r = float3(hash21(float2(f, 1.7)), hash21(float2(f, 5.1)), hash21(float2(f, 9.3)));
-    float3 p = r * box + float3(sin(t * 0.7 + f) * 0.5 + t * 0.8, -t * (1.1 + r.x), cos(t * 0.6 + f) * 0.5);
+    float3 p = r * box + float3(sin(t * 0.7 + f) * 0.5 + t * 0.8, -t * (1.1 + r.x) * (1 - 0.88 * u.glow.w), cos(t * 0.6 + f) * 0.5);
     p = u.camera.xyz + (fract((p - u.camera.xyz) / box) - 0.5) * box;
     float dist = distance(p, u.camera.xyz);
+    if (u.glow.w > 0.5) {       // pollen drifting in the light
+        float3 w = p + (u.camRight.xyz * q.x + u.camUp.xyz * q.y) * (0.010 + 0.012 * r.y);
+        return { u.viewProj * float4(w, 1), q, float4(1.5, 1.5, 0.7, smoothstep(0.8, 3.0, dist) * (1 - smoothstep(9, 13, dist)) * max(0.0, 0.25 + 0.35 * sin(t * 1.3 + f))), w };
+    }
     float alpha = smoothstep(0.8, 3.0, dist) * (1 - smoothstep(9, 13, dist)) * 0.65;
     float3 w = p + (u.camRight.xyz * q.x + u.camUp.xyz * q.y) * (0.012 + 0.014 * r.y);
     return { u.viewProj * float4(w, 1), q, float4(1, 1, 1, alpha), w };
@@ -467,6 +545,7 @@ fragment float4 particleFragment(ParticleOut in [[stage_in]], constant FrameUnif
     // Lit tops and blue undersides keep spray readable against white snow.
     float top = smoothstep(-0.9, 0.7, in.uv.y);
     float3 light = u.ambient.rgb * 1.15 + mix(0.12, 1.0, top) * u.sunColor.rgb * u.sun.w * (0.46 + 0.6 * pow(saturate(dot(V, u.sun.xyz)), 5.0));
+    if (u.glow.w > 0.5 && in.color.r <= 1.0) in.color.rgb *= float3(0.34, 0.36, 0.17);       // torn moss, not snow
     return float4(applyFog(in.color.rgb * light, in.world, u) * a, a);
 }
 

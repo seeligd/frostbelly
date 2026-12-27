@@ -38,6 +38,9 @@ struct Theme {
         case .ember:
             sun = V3(-0.50, 0.32, -0.80); power = 0.82; sunColor = V3(1.0, 0.45, 0.24); ambient = V3(0.080, 0.082, 0.215)
             horizon = V3(0.220, 0.130, 0.280); clouds = 0.26; glow = V3(0.82, 0.25, 0.11); zenith = V3(0.040, 0.040, 0.170); night = 0.08
+        case .jungle:
+            sun = V3(-0.50, 0.60, -0.62); power = 1.40; sunColor = V3(1.0, 0.91, 0.72); ambient = V3(0.125, 0.225, 0.215)
+            horizon = V3(0.215, 0.430, 0.425); clouds = 0.90; glow = V3(0.52, 0.64, 0.50); zenith = V3(0.075, 0.300, 0.350); haze = 270; flakes = 420
         case .aurora:
             sun = V3(-0.42, 0.62, -0.66); power = 0.52; sunColor = V3(0.62, 0.80, 1.0); ambient = V3(0.045, 0.120, 0.200)
             horizon = V3(0.055, 0.135, 0.230); clouds = 0.10; glow = V3(0.10, 0.20, 0.30); zenith = V3(0.006, 0.014, 0.050); night = 1
