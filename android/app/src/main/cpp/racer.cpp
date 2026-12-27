@@ -153,7 +153,7 @@ void Racer::loseCombo() {
     state.trick = Flick::none; state.combo = 0; queued = Flick::none; reward = 0; unsettled = {};
     if (had) events.push_back({Event::comboLost});
 }
-void Racer::complete(Flick f) { state.trick = Flick::none; state.combo++; state.tricks++; reward += f == Flick::signature ? 1.5f : 0.9f; }
+void Racer::complete(Flick f) { state.trick = Flick::none; state.combo++; state.tricks++; reward += f == Flick::signature ? 1.4f : 1.f; }
 
 /// Finishing a trick before touchdown pays out in speed; landing halfway through hurts.
 void Racer::settleTricks() {
@@ -162,15 +162,18 @@ void Racer::settleTricks() {
         else { state.velocity *= 0.62f; state.stun = 0.6f; state.trick = Flick::none; loseCombo(); events.push_back({Event::tumbled}); }
     }
     if (state.combo > 0) {
-        state.boost = min(4.f, state.boost + reward); events.push_back({Event::landedTricks, 0, state.combo});
-        unsettled = {1.2f, unsettled.tricks + state.combo, unsettled.boost + reward};
+        // Each trick in the combo is worth 1.8 m/s at once and 1.2 s of boost after.
+        float speed = length(state.velocity), seconds = 1.2f * reward;
+        if (speed > 1) state.velocity *= 1 + min(1.8f * reward, max(0.f, 44 - speed)) / speed;
+        state.boost = min(6.f, state.boost + seconds); events.push_back({Event::landedTricks, 0, state.combo});
+        unsettled = {1.2f, unsettled.tricks + state.combo, unsettled.boost + seconds};
     }
     state.combo = 0; reward = 0;
 }
 void Racer::collectPowers() {
     V3 p = mouth();
     for (size_t i = 0; i < course.powerUps.size(); i++) if (!taken[i] && lengthSquared(p - course.powerUps[i].position) < 1.9f * 1.9f) {
-        taken[i] = 1; int k = course.powerUps[i].kind; if (k == 0) state.boost = 3; else if (k == 1) state.superJump = 9; else state.magnet = 9;
+        taken[i] = 1; int k = course.powerUps[i].kind; if (k == 0) state.boost = max(state.boost, 3.f); else if (k == 1) state.superJump = 9; else state.magnet = 9;
         events.push_back({Event::power, 0, int(i)});
     }
 }

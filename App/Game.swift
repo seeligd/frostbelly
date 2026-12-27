@@ -215,7 +215,7 @@ final class Game {
             case .tricked: if live { audio?.play(.whoosh) }
             case .landedTricks(let n):
                 particles.sparkle(at: p + V3(0, 0.5, 0), velocity: v)
-                if live { audio?.play(.power); input.haptic(0.6); say(n > 1 ? "\(n)x combo!" : "\(lastTrick.map(character.name(of:)) ?? "Trick")!") }
+                if live { audio?.play(.power); input.haptic(0.6); say(n > 1 ? "\(n)x combo boost!" : "\(lastTrick.map(character.name(of:)) ?? "Trick") boost!") }
             case .tumbled:
                 shake = max(shake, 0.7); puppet.spin = 1
                 particles.burst(at: p, velocity: v, count: 60, power: 3)
@@ -334,9 +334,9 @@ final class Game {
     @ObservationIgnored private var rehearsal: Int? = CommandLine.arguments.contains("--messages") ? 0 : nil
     private func rehearse() {
         guard phase == .racing, let n = rehearsal, Int(runClock / 0.9) > n else { return }
-        let tricks = Character.allCases.map { "\($0.signature)!" } + [Flick.up, .down, .left, .right].map { "\(character.name(of: $0))!" }
+        let tricks = Character.allCases.map { "\($0.signature) boost!" } + [Flick.up, .down, .left, .right].map { "\(character.name(of: $0)) boost!" }
         let routes = Courses.all.flatMap { $0.branches.map(\.name) }.filter { !$0.isEmpty }
-        let all = (routes + tricks + ["Speed boost!", "Super jump!", "Fish magnet!", "12x combo!", "Finish!"]).flatMap { ["Oof!", $0] }
+        let all = (routes + tricks + ["Speed boost!", "Super jump!", "Fish magnet!", "12x combo boost!", "Finish!"]).flatMap { ["Oof!", $0] }
         say(all[n % all.count]); rehearsal = n + 1
     }
     #endif

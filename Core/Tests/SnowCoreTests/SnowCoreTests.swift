@@ -168,6 +168,23 @@ final class SnowCoreTests: XCTestCase {
         XCTAssertGreaterThan(fastest[2], max(fastest[0], fastest[1]) + 0.5, "the walrus should be fastest flat out")
     }
 
+    /// Each trick in a combo adds the same kick and the same time.
+    func testTrickBoostGrowsWithTheCombo() {
+        func land(_ tricks: Int) -> (speed: Float, boost: Float, later: Float) {
+            var r = Racer(course: course), base = r.state.distance
+            r.debugPlace(x: course.center(200), d: 200, y: course.surface(x: course.center(200), z: -200).height + 16, speed: 14)
+            for _ in 0..<600 where r.state.airborne || r.state.airTime == 0 && r.state.elapsed < 0.1 {
+                r.step(RacerInput(flick: r.state.airborne && r.state.trick == nil && r.state.combo < tricks ? .down : nil))
+            }
+            XCTAssertEqual(r.state.tricks, tricks); let now = (r.state.speed, r.state.boost); base = r.state.distance
+            run(&r, seconds: 2) { _ in RacerInput() }; return (now.0, now.1, r.state.distance - base)
+        }
+        let r = (0...2).map(land); print("tricks:", r)
+        XCTAssertEqual(r[0].boost, 0)
+        XCTAssertEqual(r[2].boost, r[1].boost * 2, accuracy: 0.03); XCTAssertEqual(r[2].speed - r[0].speed, (r[1].speed - r[0].speed) * 2, accuracy: 0.3)
+        XCTAssertGreaterThan(r[1].speed, r[0].speed + 1.2); XCTAssertGreaterThan(r[1].later, r[0].later + 3); XCTAssertGreaterThan(r[2].later, r[1].later + 3)
+    }
+
     /// Lands a combo, then meets a tree: nothing may be left of it.
     func testCrashingAfterACombosTakesItAway() {
         func crash(after seconds: Float) -> (Racer, tricks: Int) {

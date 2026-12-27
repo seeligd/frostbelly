@@ -3,7 +3,7 @@ import simd
 import SnowCore
 
 /// Scenery for a city lost under jungle. Stands in for `Scenery` and most of `Structures` where the landscape is overgrown.
-/// `color.a` says how readily moss settles, and `extra.x` picks a pattern drawn by the shader: 1 for masonry, 2 for tower windows.
+/// `color.a` says how readily moss settles, and `extra.x` picks a pattern drawn by the shader: 1 for masonry, 2 to 6 for tower facades.
 enum Overgrown {
     private static let stone = V4(0.40, 0.37, 0.28, 0.75), pale = V4(0.40, 0.375, 0.295, 0.65), dark = V4(0.020, 0.030, 0.026, 0), brick = V4(0.36, 0.20, 0.13, 0.5), concrete = V4(0.33, 0.36, 0.34, 0.6)
     private static let bark = V4(0.20, 0.145, 0.090, 0.65), deep = V3(0.016, 0.050, 0.014), leafy = V3(0.070, 0.165, 0.042), lime = V3(0.165, 0.275, 0.070), rope = V4(0.40, 0.29, 0.15, 0.2)
@@ -277,13 +277,18 @@ enum Overgrown {
 
     /// The front of a ruin steps down the hill bay by bay, and ends in a broken skyline.
     private static func ruin(_ course: Course, _ r: Ruin, _ m: inout MeshData) {
-        let x = course.front(r), bay: Float = 4, tall: Float = 4.1, n = V3(-r.side, 0, 0), bays = Int(r.length / bay), seed = Int32(r.d), wall = h(Int(r.d), 1, 12) < 0.3 ? brick : V4(stone.xyz * (0.85 + 0.3 * h(Int(r.d), 2, 12)), stone.w)
+        let x = course.front(r), bay: Float = 4, tall: Float = 4.1, n = V3(-r.side, 0, 0), bays = Int(r.length / bay), seed = Int32(r.d), hue = h(Int(r.d), 1, 12), wall = hue < 0.24 ? brick : hue < 0.40 ? V4(0.47, 0.32, 0.15, 0.7) : hue < 0.54 ? V4(0.27, 0.32, 0.25, 0.75) : hue < 0.66 ? V4(0.44, 0.24, 0.18, 0.7) : V4(stone.xyz * (0.85 + 0.3 * h(Int(r.d), 2, 12)), stone.w), square = h(Int(r.d), 4, 12) < 0.45
         for b in 0..<bays {
             func count(_ b: Int) -> Int { b < 0 || b >= bays ? 0 : max(1, r.floors - Int(h(b, 3, seed) * 2.6)) }
             let d = r.d + (Float(b) + 0.5) * bay, base = course.surface(x: x, z: -d - bay / 2).height - 0.4, floors = count(b), o = V3(x, base, -d)
             block(&m, V3(min(x, x + r.side * 0.7), base - 5, -d - bay / 2), V3(max(x, x + r.side * 0.7), base, -d + bay / 2), wall, material: 1)
             for f in 0..<floors {
-                let at = o + V3(0, Float(f) * tall, 0); panel(&m, at, V3(0, 0, -1), n, width: bay, height: tall, half: f == 0 ? 1.35 : 0.95, sill: f == 0 ? 0 : 0.9, spring: f == 0 ? 2.2 : 2.35, rise: f == 0 ? 1.25 : 0.95, thick: 0.7, wall, steps: 6)
+                let at = o + V3(0, Float(f) * tall, 0); panel(&m, at, V3(0, 0, -1), n, width: bay, height: tall, half: f == 0 ? (square ? 1.6 : 1.35) : square ? 0.75 : 0.95, sill: f == 0 ? 0 : square ? 0.6 : 0.9, spring: f == 0 ? (square ? 3.1 : 2.2) : square ? 3.0 : 2.35, rise: square ? 0.12 : f == 0 ? 1.25 : 0.95, thick: 0.7, wall, trim: !square, steps: square ? 2 : 6)
+                if square { let half: Float = f == 0 ? 1.8 : 0.95, y = at.y + (f == 0 ? 3.22 : 3.12); block(&m, V3(x - 0.10, y, -d - half), V3(x + 0.10, y + 0.32, -d + half), pale) }       // a stone lintel
+                if square, f > 0, h(b, 40 + f, seed) < 0.6 {        // an iron balcony, some of its rails gone
+                    let iron = V4(0.10, 0.09, 0.07, 0.2), out = x - r.side * 1.0; block(&m, V3(min(x, out), at.y + 0.42, -d - 1.35), V3(max(x, out), at.y + 0.56, -d + 1.35), pale); block(&m, V3(out - 0.04, at.y + 1.4, -d - 1.35), V3(out + 0.04, at.y + 1.48, -d + 1.35), iron)
+                    for k in 0..<8 where h(b * 8 + k, 50 + f, seed) < 0.8 { let z = -d - 1.31 + Float(k) * 0.374; block(&m, V3(out - 0.025, at.y + 0.56, z - 0.025), V3(out + 0.025, at.y + 1.4, z + 0.025), iron) }
+                }
                 block(&m, V3(x - 0.22, at.y + tall - 0.16, -d - bay / 2), V3(x + 0.22, at.y + tall + 0.10, -d + bay / 2), pale)       // a ledge at every storey
                 if f < floors - 1, f < count(b - 1), f < count(b + 1) { let back = x + r.side * 3.2; quad(&m, [V3(back, at.y - 0.3, -d - bay / 2), V3(back, at.y - 0.3, -d + bay / 2), V3(back, at.y + tall, -d + bay / 2), V3(back, at.y + tall, -d - bay / 2)], n, dark) }
                 if h(b, 5 + f, seed) < 0.62 { for k in 0..<3 { vine(&m, V3(x - r.side * 0.26, at.y + tall - 0.05, -d + (h(b * 7 + k, f, seed) - 0.5) * bay), 1.2 + 3.2 * h(b * 5 + k, f + 9, seed), leaves: 9, size: 0.34, seed: Int32(b * 9 + f * 3 + k), thick: 0.025, sway: 0.7) } }
@@ -388,23 +393,124 @@ enum Overgrown {
 
     // MARK: Skyline
 
-    /// A tower with its top floors torn open. Windows are drawn by the shader.
-    private static func tower(_ m: inout MeshData, _ at: V3, _ w: Float, _ l: Float, _ tall: Float, seed: Int32, floor: Float) {
-        let tone = V4(concrete.xyz * (0.75 + 0.5 * h(1, 1, seed)), 0.6), open = Int(3 + 4 * h(2, 1, seed)), solid = tall - Float(open) * floor
-        block(&m, at + V3(-w / 2, 0, -l / 2), at + V3(w / 2, solid, l / 2), tone, material: 2)
-        for f in 0..<open {
-            let y = solid + Float(f) * floor, keep = 1 - Float(f) / Float(open) * 0.75 * h(f, 2, seed), shift = (1 - keep) * w * (h(3, 1, seed) < 0.5 ? -0.5 : 0.5)
-            block(&m, at + V3(shift - w * keep / 2, y - floor * 0.14, -l / 2), at + V3(shift + w * keep / 2, y, l / 2), tone)
-            for i in 0..<4 { for z in [-l / 2 + 0.05 * l, l / 2 - 0.05 * l] where h(f * 4 + i, 3, seed) < 0.86 { let x = shift + (Float(i) / 3 - 0.5) * w * keep * 0.94, s = floor * 0.10; block(&m, at + V3(x - s, y, z - s), at + V3(x + s, y + floor * 0.86, z + s), tone) } }
+    /// Facades drawn by the shaders: punched windows, ribbons, a glass wall, tall windows between piers, and balconies.
+    private enum Face { static let punched: UInt8 = 2, ribbon: UInt8 = 3, glass: UInt8 = 4, piers: UInt8 = 5, balcony: UInt8 = 6 }
+    private static let tones: [V4] = [concrete, V4(0.42, 0.35, 0.23, 0.6), V4(0.35, 0.18, 0.12, 0.6), V4(0.47, 0.46, 0.40, 0.6), V4(0.19, 0.24, 0.27, 0.5), V4(0.40, 0.25, 0.15, 0.6), V4(0.20, 0.33, 0.32, 0.6)]
+
+    /// An upright drum, or a mast when `r1` is small.
+    private static func drum(_ m: inout MeshData, _ at: V3, _ r0: Float, _ r1: Float, _ tall: Float, sides: Int, _ c: V4, material: UInt8 = 0, cap: Bool = true) {
+        func p(_ k: Int, _ r: Float, _ y: Float) -> V3 { let a = (Float(k) + 0.5) / Float(sides) * 2 * .pi; return at + V3(cos(a) * r, y, sin(a) * r) }
+        for k in 0..<sides {
+            let a = (Float(k) + 1) / Float(sides) * 2 * .pi
+            quad(&m, [p(k, r0, 0), p(k + 1, r0, 0), p(k + 1, r1, tall), p(k, r1, tall)], V3(cos(a), 0, sin(a)), c, material: material)
+            if cap, k % 2 == 0 { quad(&m, [at + V3(0, tall, 0), p(k, r1, tall), p(k + 1, r1, tall), p(k + 2, r1, tall)], V3(0, 1, 0), c) }
         }
+    }
+
+    /// Bare floors and columns where the walls have gone.
+    private static func frame(_ m: inout MeshData, _ at: V3, _ w: Float, _ l: Float, floors: Int, floor: Float, _ tone: V4, seed: Int32) {
+        for f in 0..<floors {
+            let y = Float(f) * floor, keep = 1 - Float(f) / Float(floors) * 0.75 * h(f, 2, seed), shift = (1 - keep) * w * (h(3, 1, seed) < 0.5 ? -0.5 : 0.5)
+            block(&m, at + V3(shift - w * keep / 2, y - floor * 0.14, -l / 2), at + V3(shift + w * keep / 2, y, l / 2), tone)
+            for i in 0..<4 { for z in [-l * 0.45, l * 0.45] where h(f * 4 + i, 3, seed) < 0.86 { let x = shift + (Float(i) / 3 - 0.5) * w * keep * 0.94, s = floor * 0.10; block(&m, at + V3(x - s, y, z - s), at + V3(x + s, y + floor * 0.86, z + s), tone) } }
+        }
+    }
+
+    /// Things left on a roof: a water tank, a mast, a crane, or a garden gone wild.
+    private static func roof(_ m: inout MeshData, _ at: V3, _ w: Float, _ l: Float, floor u: Float, seed: Int32) {
+        let r = h(1, 31, seed), rust = V4(0.33, 0.17, 0.09, 0.2), side: Float = h(2, 31, seed) < 0.5 ? -1 : 1
+        if r < 0.30 {
+            let c = at + V3(side * w * 0.2, 0, 0); for x in [Float(-1), 1] { for z in [Float(-1), 1] { block(&m, c + V3(x * u * 0.8 - u * 0.08, 0, z * u * 0.8 - u * 0.08), c + V3(x * u * 0.8 + u * 0.08, u * 1.2, z * u * 0.8 + u * 0.08), rust) } }
+            drum(&m, c + V3(0, u * 1.2, 0), u * 1.15, u * 1.1, u * 1.7, sides: 8, rust, cap: false); drum(&m, c + V3(0, u * 2.9, 0), u * 1.25, u * 0.05, u * 0.7, sides: 8, rust, cap: false)
+        } else if r < 0.55 {
+            let c = at + V3(side * w * 0.15, 0, 0); drum(&m, c, u * 0.22, u * 0.05, u * 6, sides: 4, rust, cap: false)
+            for k in 1..<4 { let y = u * Float(k) * 1.4, s = u * (1.3 - 0.3 * Float(k)); block(&m, c + V3(-s, y, -u * 0.06), c + V3(s, y + u * 0.12, u * 0.06), rust) }
+        } else if r < 0.68 {        // a tower crane, its arm out over the street
+            let c = at + V3(side * w * 0.3, 0, 0), top = u * 5; block(&m, c + V3(-u * 0.2, 0, -u * 0.2), c + V3(u * 0.2, top + u, u * 0.2), rust)
+            tube(&m, [c + V3(-side * u * 2.4, top, 0), c + V3(side * u * 7, top + u * 0.3, 0)], u * 0.2, u * 0.12, sides: 4, rust); block(&m, c + V3(-side * u * 2.4 - u * 0.4, top - u * 0.9, -u * 0.4), c + V3(-side * u * 2.4 + u * 0.4, top, u * 0.4), concrete)
+            tube(&m, [c + V3(0, top + u, 0), c + V3(side * u * 5, top + u * 0.3, 0)], u * 0.05, u * 0.05, sides: 3, rust); tube(&m, [c + V3(side * u * 6, top + u * 0.2, 0), c + V3(side * u * 6, top - u * 2.6, 0)], u * 0.05, u * 0.05, sides: 3, rust)
+        }
+        if r > 0.60 || h(3, 31, seed) < 0.4 { for k in 0..<3 { garden(&m, at + V3((h(k, 32, seed) - 0.5) * w * 0.8, 0, (h(k, 33, seed) - 0.5) * l * 0.8), u * (0.7 + 0.8 * h(k, 34, seed)), seed: seed + Int32(k)) } }
+    }
+
+    /// A far-off bush, sometimes with creepers spilling down the wall below.
+    private static func garden(_ m: inout MeshData, _ at: V3, _ r: Float, seed: Int32) { clump(&m, at + V3(0, r * 0.4, 0), V3(r * 1.3, r, r * 1.3), leaves: 12, size: r * 0.8, seed: seed) }
+
+    /// What years of weather do to a roof edge: broken parapets, bushes, and creepers down the walls. `c` is the middle of the roof.
+    private static func fringe(_ m: inout MeshData, _ c: V3, _ w: Float, _ l: Float, floor u: Float, _ tone: V4, seed: Int32) {
+        for k in 0..<6 {
+            let t = (Float(k) + 0.5) / 6 - 0.5, tall = u * 1.9 * pow(h(k, 41, seed), 2.2), x = t * w; guard tall > u * 0.12 else { continue }
+            block(&m, c + V3(x - w / 12, -u * 0.1, l / 2 - u * 0.35), c + V3(x + w / 12 * (0.3 + 0.7 * h(k, 42, seed)), tall, l / 2), tone)
+        }
+        for s in [Float(-1), 1] { for k in 0..<2 { let tall = u * 1.6 * pow(h(k + (s > 0 ? 2 : 0), 43, seed), 2), z = (Float(k) - 0.5) * l * 0.5; block(&m, c + V3(s * w / 2 - u * 0.17, -u * 0.1, z - l * 0.2), c + V3(s * w / 2 + u * 0.02, tall, z + l * 0.2), tone) } }
+        for k in 0..<5 where h(k, 44, seed) < 0.75 {
+            let front = k < 3, s: Float = k == 3 ? -1 : 1, at = front ? V3((h(k, 45, seed) - 0.5) * w * 0.95, 0, l / 2 + u * 0.08) : V3(s * (w / 2 + u * 0.08), 0, (h(k, 45, seed) - 0.3) * l * 0.7)
+            vine(&m, c + at, u * (1.5 + 7 * pow(h(k, 46, seed), 2)), leaves: 10, size: u * 0.46, seed: seed + Int32(k), thick: u * 0.035, sway: 0.4)
+            if h(k, 47, seed) < 0.6 { garden(&m, c + at - V3(0, u * 0.1, 0), u * (0.5 + 0.8 * h(k, 48, seed)), seed: seed + Int32(k) + 7) }
+        }
+    }
+
+    /// One of the city's towers. `floor` is the height of a storey, so that near and far towers share one set of shapes.
+    private static func tower(_ m: inout MeshData, _ at: V3, _ w: Float, _ l: Float, _ tall: Float, seed: Int32, floor u: Float) {
+        let pick = h(5, 1, seed), base = tones[min(tones.count - 1, Int(h(4, 1, seed) * Float(tones.count)))], tone = V4(base.xyz * (0.8 + 0.4 * h(1, 1, seed)), base.w), from = m.vertices.count
+        func body(_ y0: Float, _ y1: Float, _ kw: Float, _ kl: Float, x: Float = 0, _ face: UInt8, _ c: V4? = nil) { block(&m, at + V3(x - w * kw / 2, y0, -l * kl / 2), at + V3(x + w * kw / 2, y1, l * kl / 2), c ?? tone, material: face) }
+        func worn(_ y: Float, _ kw: Float, _ kl: Float, x: Float = 0) { fringe(&m, at + V3(x, y, 0), w * kw, l * kl, floor: u, V4(tone.xyz * 0.9, 0.9), seed: seed + Int32(y)) }
+        func ledge(_ y: Float, _ kw: Float, _ kl: Float, x: Float = 0) { let e = u * 0.22; block(&m, at + V3(x - w * kw / 2 - e, y - u * 0.3, -l * kl / 2 - e), at + V3(x + w * kw / 2 + e, y + u * 0.12, l * kl / 2 + e), V4(tone.xyz * 1.15, tone.w)) }
+        if pick < 0.20 {        // torn open at the top
+            let open = Int(3 + 4 * h(2, 1, seed)), solid = tall - Float(open) * u; body(0, solid, 1, 1, h(6, 1, seed) < 0.5 ? Face.punched : Face.ribbon); worn(solid, 1, 1); frame(&m, at + V3(0, solid, 0), w, l, floors: open, floor: u, tone, seed: seed)
+        } else if pick < 0.40 {     // stepped back towards a spire
+            var y: Float = 0, k: Float = 1
+            for i in 0..<4 { let top = tall * [0.52, 0.74, 0.88, 0.96][i]; body(y, top, k, k, Face.piers); ledge(top, k, k); if i < 3 { worn(top, k, k) }; if i < 3, h(i, 7, seed) < 0.6 { garden(&m, at + V3(w * k * 0.42 * (h(i, 8, seed) < 0.5 ? -1 : 1), top, l * k * 0.40), u * 0.9, seed: seed + Int32(i)) }; y = top; k *= 0.74 }
+            if h(9, 1, seed) < 0.7 { drum(&m, at + V3(0, y, 0), w * 0.10, u * 0.06, tall * 0.16, sides: 6, V4(0.24, 0.30, 0.27, 0.2), cap: false) }
+        } else if pick < 0.56 {     // a glass slab, sheared off at a slant
+            let cut = w * (0.35 + 0.5 * h(7, 1, seed)), y = tall - cut, s: Float = h(8, 1, seed) < 0.5 ? -1 : 1, a = -s * w / 2, b = s * w / 2, z = l / 2; body(0, y, 1, 1, Face.glass)
+            for q in [Float(-1), 1] { quad(&m, [at + V3(a, y, q * z), at + V3(b, y, q * z), at + V3(b, tall, q * z), at + V3(a, y + 0.01, q * z)], V3(0, 0, q), tone, material: Face.glass) }
+            quad(&m, [at + V3(b, y, -z), at + V3(b, y, z), at + V3(b, tall, z), at + V3(b, tall, -z)], V3(s, 0, 0), tone, material: Face.glass)
+            quad(&m, [at + V3(a, y, -z), at + V3(a, y, z), at + V3(b, tall, z), at + V3(b, tall, -z)], simd_normalize(V3(-s * cut, w, 0)), V4(tone.xyz * 0.6, 0.6))
+            for i in 0..<4 { let t = (Float(i) + 0.5) / 4; block(&m, at + V3(lerp(a, b, t) - u * 0.1, y + cut * t - u * 0.3, -z), at + V3(lerp(a, b, t) + u * 0.1, y + cut * t + u * (0.5 + 1.8 * h(i, 9, seed)), -z + u * 0.2), tone); if i > 0 { vine(&m, at + V3(lerp(a, b, t), y + cut * t, z + u * 0.08), u * (2 + 8 * h(i, 10, seed)), leaves: 10, size: u * 0.46, seed: seed + Int32(i), thick: u * 0.035, sway: 0.4); garden(&m, at + V3(lerp(a, b, t), y + cut * t, z * (h(i, 14, seed) - 0.2)), u * 0.9, seed: seed + Int32(i)) } }       // broken mullions
+        } else if pick < 0.70 {     // round
+            let r = min(w, l) * 0.56, open = 3, solid = tall - Float(open) * u * 1.2; drum(&m, at, r, r, solid, sides: 12, tone, material: h(6, 1, seed) < 0.5 ? Face.ribbon : Face.balcony)
+            for f in 1...open { drum(&m, at + V3(0, solid + (Float(f) - 0.2) * u * 1.2, 0), r * (1.04 - 0.14 * Float(f)), r * (1.04 - 0.14 * Float(f)), u * 0.2, sides: 12, tone) }
+            fringe(&m, at + V3(0, solid, 0), r * 1.4, r * 1.7, floor: u, tone, seed: seed)
+            drum(&m, at + V3(0, solid, 0), r * 0.30, r * 0.30, Float(open) * u * 1.2 + u, sides: 6, V4(tone.xyz * 0.7, 0.6)); roof(&m, at + V3(0, tall, 0), r, r, floor: u, seed: seed)
+        } else if pick < 0.86 {     // a great bite out of one side, floors hanging
+            let y0 = tall * (0.45 + 0.2 * h(7, 1, seed)), floors = 4 + Int(3 * h(8, 1, seed)), y1 = min(tall - u, y0 + Float(floors) * u), s: Float = h(9, 1, seed) < 0.5 ? -1 : 1, face = h(6, 1, seed) < 0.5 ? Face.punched : Face.balcony
+            body(0, y0, 1, 1, face); body(y0, y1, 0.46, 1, x: -s * w * 0.27, face); body(y1, tall, 0.80, 1, x: -s * w * 0.10, face); ledge(tall, 0.80, 1, x: -s * w * 0.10); worn(tall, 0.80, 1, x: -s * w * 0.10); worn(y0, 1, 1)
+            for f in 0..<floors { let y = y0 + Float(f) * u, reach = w * (0.12 + 0.42 * h(f, 11, seed)); block(&m, at + V3(min(0, s * reach) - w * 0.05, y, -l * 0.48), at + V3(max(0, s * reach) + w * 0.05, y + u * 0.15, l * 0.48), V4(tone.xyz * 0.8, 0.8)); if h(f, 12, seed) < 0.5 { garden(&m, at + V3(s * reach * 0.8, y, l * 0.44), u * 0.6, seed: seed + Int32(f)) } }
+            roof(&m, at + V3(-s * w * 0.10, tall, 0), w * 0.8, l, floor: u, seed: seed)
+        } else {        // terraces, now hanging gardens
+            var y: Float = 0; let s: Float = h(9, 1, seed) < 0.5 ? -1 : 1
+            for i in 0..<4 { let k = 1 - 0.2 * Float(i), top = tall * (0.40 + 0.2 * Float(i)), x = -s * w * (1 - k) / 2; body(y, top, k, 1, x: x, Face.balcony); ledge(top, k, 1, x: x); worn(top, k, 1, x: x); for g in 0..<2 { garden(&m, at + V3(x + s * w * (k / 2 - 0.08), top, l * (Float(g) - 0.5) * 0.8), u * (0.8 + 0.6 * h(i * 2 + g, 13, seed)), seed: seed + Int32(i * 2 + g)) }; y = top }
+            roof(&m, at + V3(-s * w * 0.3, tall, 0), w * 0.4, l, floor: u, seed: seed)
+        }
+        // Some no longer stand straight.
+        if h(10, 1, seed) < 0.16 { let lean = (h(11, 1, seed) < 0.5 ? -1 : 1) * (0.06 + 0.08 * h(12, 1, seed)); for i in from..<m.vertices.count { m.vertices[i].px += (m.vertices[i].py - at.y) * lean } }
+    }
+
+    /// A fairground wheel that stopped turning long ago.
+    private static func wheel(_ m: inout MeshData, _ hub: V3, _ r: Float) {
+        let steel = V4(0.40, 0.42, 0.38, 0.35), rust = V4(0.33, 0.17, 0.09, 0.3), n = 20; func p(_ k: Float, _ s: Float, _ z: Float) -> V3 { let a = k / Float(n) * 2 * .pi; return hub + V3(cos(a) * r * s, sin(a) * r * s, z) }
+        for z in [Float(-1.1), 1.1] {
+            tube(&m, (0...n).map { p(Float($0), 1, z) }, 0.22, 0.22, sides: 4, steel); tube(&m, (0...n).map { p(Float($0), 0.86, z) }, 0.12, 0.12, sides: 3, rust)
+            for k in 0..<n where k % 2 == 0 { tube(&m, [hub + V3(0, 0, z), p(Float(k), 1, z)], 0.10, 0.10, sides: 3, steel) }
+            for x in [Float(-1), 1] { tube(&m, [hub + V3(0, 0, z * 1.8), hub + V3(x * r * 0.55, -r * 1.7, z * 3)], 0.42, 0.5, sides: 5, rust) }
+        }
+        for k in 0..<n {
+            tube(&m, [p(Float(k), 1, -1.1), p(Float(k), 1, 1.1)], 0.08, 0.08, sides: 3, rust); guard k % 2 == 1, h(k, 1, 91) < 0.8 else { continue }
+            let c = p(Float(k), 1, 0), tone = V4([V3(0.42, 0.10, 0.07), V3(0.46, 0.33, 0.08), V3(0.10, 0.27, 0.32)][k / 2 % 3], 0.5)
+            block(&m, c + V3(-1.0, -2.3, -0.9), c + V3(1.0, -1.4, 0.9), tone); block(&m, c + V3(-1.1, -0.5, -1.0), c + V3(1.1, -0.3, 1.0), tone); for x in [Float(-0.95), 0.95] { block(&m, c + V3(x - 0.06, -1.4, -0.06), c + V3(x + 0.06, -0.5, 0.06), steel) }
+        }
+        for k in 0..<7 { let q = p(Float(k) * 1.5 + 0.5, 0.98, 1.2); vine(&m, q, 2 + 4 * h(k, 2, 91), leaves: 9, size: 0.6, seed: Int32(k) + 90, thick: 0.05) }
     }
 
     /// Towers on both sides of the valley. They are too far away to need shadows.
     static func towers(_ course: Course) -> MeshData {
         var m = MeshData(); guard course.spec.landscape.overgrown else { return m }
+        let wheels = [SIMD2<Float>(350, 1), SIMD2(1110, -1)]
+        for w in wheels { let x = course.center(w.x) + w.y * 58, r: Float = 17; wheel(&m, V3(x, course.surface(x: x, z: -w.x).height + r * 1.45, -w.x), r) }
         for i in 0..<Int((course.length + 130) / 34) { for s in [Float(-1), 1] {
             let k = i * 2 + (s > 0 ? 1 : 0), d = Float(i) * 34 + 22 * h(k, 1, 55), x = s * (66 + 46 * h(k, 2, 55)), w = 13 + 9 * h(k, 3, 55), l = 13 + 9 * h(k, 4, 55)
-            guard h(k, 5, 55) < 0.85, course.outside(x: x - s * w / 2, d: d) > 14 else { continue }
+            guard h(k, 5, 55) < 0.85, course.outside(x: x - s * w / 2, d: d) > 14, !wheels.contains(where: { $0.y == s && abs(d - $0.x) < 60 }) else { continue }
             let low = min(course.surface(x: x - w / 2, z: -d).height, course.surface(x: x + w / 2, z: -d).height) - 12, tall = 44 + 62 * pow(h(k, 6, 55), 1.6)
             tower(&m, V3(x, low, -d), w, l, tall, seed: Int32(k) + 100, floor: 3.6)
         } }
@@ -415,9 +521,26 @@ enum Overgrown {
     static func skyline() -> MeshData {
         var m = MeshData()
         for i in 0..<120 {
-            let a = Float(i) * 2.39996, r = 1000 + 700 * h(i, 1, 66), w = 60 + 70 * h(i, 2, 66), tall = 300 + 330 * pow(h(i, 3, 66), 1.8)
+            let a = Float(i) * 2.39996, r = 1000 + 700 * h(i, 1, 66), w = 60 + 70 * h(i, 2, 66), tall = 300 + 330 * pow(h(i, 3, 66), 1.8), side = atan2(sin(a), cos(a))
+            if side > -0.40, side < 0.16, r < 1450 { continue }        // room for the bridge
             tower(&m, V3(sin(a) * r, -330, -cos(a) * r), w, w * (0.7 + 0.5 * h(i, 4, 66)), tall, seed: Int32(i) + 300, floor: 15)
         }
+        // A great suspension bridge, its middle fallen away.
+        let red = V4(0.36, 0.13, 0.08, 0.4), left = V3(-400, 0, -1160), right = V3(130, 0, -1330), deck: Float = -40, top: Float = 190, way = simd_normalize(right - left)
+        func on(_ t: Float, _ y: Float) -> V3 { var p = left + (right - left) * t; p.y = y; return p }
+        for p in [left, right] {
+            for s in [Float(-1), 1] { let c = p + V3(0, 0, s * 16); tube(&m, [V3(c.x, -330, c.z), V3(c.x, top, c.z)], 11, 8, sides: 4, red) }
+            for y in [Float(30), 100, 170] { block(&m, V3(p.x - 6, y, p.z - 16), V3(p.x + 6, y + 12, p.z + 16), red) }
+        }
+        for (a, b, end) in [(Float(-0.75), Float(0.36), deck - 26), (0.60, 1.8, deck - 40)] { let mid = b > 1 ? Float(0.72) : Float(0.24); tube(&m, b > 1 ? [on(a, end), on(mid, deck), on(b, deck)] : [on(a, deck), on(mid, deck), on(b, end)], 7, 7, sides: 4, V4(red.xyz * 0.7, 0.8)) }
+        func cable(_ t: Float) -> Float { t < 0 ? lerp(top, deck, -t / 0.75) : t > 1 ? lerp(top, deck, (t - 1) / 0.8) : deck + 14 + (top - deck - 14) * pow(2 * t - 1, 2) }
+        for (a, b) in [(Float(-0.75), Float(0)), (0, 0.42), (0.55, 1), (1, 1.8)] {
+            tube(&m, (0...8).map { let t = lerp(a, b, Float($0) / 8); return on(t, cable(t)) }, 3, 3, sides: 4, red)
+            var t = a + 0.06; while t < b - 0.03 { if h(Int(t * 100), 1, 67) < 0.8, !(t > 0.36 && t < 0.60) { tube(&m, [on(t, cable(t)), on(t, deck)], 1.1, 1.1, sides: 3, red) }; t += 0.06 }
+        }
+        for (t, drop) in [(Float(0.42), Float(70)), (0.55, 95)] { let p = on(t, cable(t)); tube(&m, [p, p + way * 6 - V3(0, drop * 0.5, 0), p - V3(0, drop, 0)], 2.4, 2, sides: 4, red) }
+        // And a needle with a lookout near its top.
+        let foot = V3(520, -330, -1120); drum(&m, foot, 26, 9, 560, sides: 8, tones[3], cap: false); drum(&m, foot + V3(0, 520, 0), 20, 52, 22, sides: 12, tones[3]); drum(&m, foot + V3(0, 542, 0), 50, 44, 26, sides: 12, tones[4], material: Face.ribbon); drum(&m, foot + V3(0, 568, 0), 34, 3, 130, sides: 8, tones[3], cap: false)
         return m
     }
 }

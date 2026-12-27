@@ -112,17 +112,28 @@ struct TitleOverlay: View {
             lookAround
             menus.opacity(looking ? 0.12 : 1).animation(.easeInOut(duration: 0.25), value: looking)
             if !hasLooked, !lookedNow, !looking {
-                Label("Drag to look around, pinch to zoom", systemImage: "hand.draw.fill").font(.subheadline.weight(.semibold)).fixedSize()
+                Label("Drag to look around,\npinch to zoom", systemImage: "hand.draw.fill").font(.subheadline.weight(.semibold)).fixedSize()
                     .foregroundStyle(.white).padding(.horizontal, 14).padding(.vertical, 9).background(Color.ink.opacity(0.5), in: .capsule)
-                    .padding(.top, 92).allowsHitTesting(false).accessibilityIdentifier("lookhint")
+                    .padding(.top, Self.nameTop + 72).padding(.leading, Self.nameLeading).frame(maxWidth: .infinity, alignment: .leading).allowsHitTesting(false).accessibilityIdentifier("lookhint")
             }
         }
     }
 
-    /// Name at the top, the racer in the clear middle, and everything to tap centred below with Race the biggest.
+    /// The top middle belongs to iOS, which shows its Game Mode and Game Center banners there.
+    private static let nameTop: CGFloat = 76
+    private static var nameLeading: CGFloat {
+        #if os(iOS)
+        UIDevice.current.userInterfaceIdiom == .phone ? 4 : 32
+        #else
+        32
+        #endif
+    }
+
+    /// Name on the left, the racer in the clear middle, and everything to tap centred below with Race the biggest.
     private var menus: some View {
         VStack(spacing: 10) {
             Headline("Frostbelly", size: 54).allowsHitTesting(false).foregroundStyle(.white).shadow(color: .ink.opacity(0.55), radius: 16, y: 4)
+                .padding(.leading, Self.nameLeading).frame(maxWidth: .infinity, alignment: .leading)
             Spacer()
             ViewThatFits(in: .horizontal) { HStack(spacing: 12) { coursePicker; racerPicker }; VStack(spacing: 10) { coursePicker; racerPicker } }
             HStack(spacing: 14) {
@@ -135,7 +146,8 @@ struct TitleOverlay: View {
                 SecondaryButton(title: "Settings", icon: "gearshape.fill") { settings = true }.frame(maxWidth: .infinity, alignment: .leading)
             }
         }
-        .padding(.top, 18).padding(.bottom, 8).frame(maxWidth: .infinity, maxHeight: .infinity)
+        .padding(.top, Self.nameTop).padding(.bottom, 8).frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(LinearGradient(colors: [.ink.opacity(0.38), .clear], startPoint: .leading, endPoint: UnitPoint(x: 0.48, y: 0.5)).ignoresSafeArea().allowsHitTesting(false))
         .background(LinearGradient(stops: [.init(color: .ink.opacity(0.30), location: 0), .init(color: .clear, location: 0.30), .init(color: .clear, location: 0.48), .init(color: .ink.opacity(0.60), location: 1)],
                                    startPoint: .top, endPoint: .bottom).ignoresSafeArea().allowsHitTesting(false))
     }
@@ -292,11 +304,11 @@ struct TutorialOverlay: View {
         let steer = steering == .touch ? Tip(icon: "hand.draw.fill", title: "Steer", text: "Drag left or right on the left side of the screen.")
             : Tip(icon: "iphone.landscape", title: "Steer", text: "Turn your device like a steering wheel.")
         return [steer, Tip(icon: "hand.tap.fill", title: "Jump", text: "Tap to hop, or flick up. Hold, then let go, to jump higher."),
-                Tip(icon: "arrow.trianglehead.2.clockwise.rotate.90", title: "Tricks", text: "Flick any way in the air, or tap for the \(character.signature.lowercased()). Land it for a speed boost!"),
+                Tip(icon: "arrow.trianglehead.2.clockwise.rotate.90", title: "Tricks", text: "Flick any way in the air, or tap for the \(character.signature.lowercased()). Land it for a speed boost. More tricks, more boost!"),
                 Tip(icon: "wind", title: "Paddle & brake", text: "Paddle gets you moving when you're slow. Brake for tight turns.")]
         #else
         return [Tip(icon: "arrow.left.and.right", title: "Steer", text: "Arrow keys, or A and D."), Tip(icon: "space", title: "Jump", text: "Space to hop. Hold, then let go, to jump higher."),
-                Tip(icon: "arrow.trianglehead.2.clockwise.rotate.90", title: "Tricks", text: "In the air: Up or Down to flip, Q or E to spin, Space for the \(character.signature.lowercased()). Land it for a boost!"),
+                Tip(icon: "arrow.trianglehead.2.clockwise.rotate.90", title: "Tricks", text: "In the air: Up or Down to flip, Q or E to spin, Space for the \(character.signature.lowercased()). Land it for a speed boost. More tricks, more boost!"),
                 Tip(icon: "arrow.up.and.down", title: "Paddle & brake", text: "Up to get moving when you're slow. Down to brake.")]
         #endif
     }

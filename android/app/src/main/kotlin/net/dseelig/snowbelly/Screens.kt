@@ -34,18 +34,18 @@ abstract class Screen(protected val host: Host, context: Context) : FrameLayout(
 
 class LoadingScreen(host: Host, context: Context) : Screen(host, context) { init { setBackgroundResource(R.drawable.dawn); addView(ProgressBar(context).apply { indeterminateTintList = android.content.res.ColorStateList.valueOf(WHITE) }, at(Gravity.CENTER)) } }
 
-/** Name at the top, the racer in the clear middle, and everything to tap centred below with Race the biggest. */
+/** Name on the left, clear of any banner at the top, the racer in the clear middle, and everything to tap centred below with Race the biggest. */
 class TitleScreen(host: Host, context: Context, private val safe: Edges) : Screen(host, context) {
     private val course = context.label("", 16, 600).apply { icon(R.drawable.mountain, 19, end = R.drawable.choose); pad(16, 13); background = shape(INK.alpha(0.55f)).apply { setStroke(dp(1), WHITE.alpha(0.16f)) } }.tap { host.open(Sheet.COURSES) }
     private val busy = ProgressBar(context).apply { indeterminateTintList = android.content.res.ColorStateList.valueOf(WHITE); visibility = GONE }; private val animals = Animal.entries.map { a -> context.label(a.title, 16, 600).apply { pad(16, 10) }.tap { host.choose(a) } }
     private val best = context.label("", 15, 600, shadow = true).icon(R.drawable.trophy, 16); private val style = context.label("", 15, 600, shadow = true); private var shown = ""
-    private val hint = context.label("Drag to look around, pinch to zoom", 15, 600).apply { icon(R.drawable.drag, 18); pad(14, 10); background = shape(INK.alpha(0.5f)) }; private val menus = FrameLayout(context)
+    private val hint = context.label("Drag to look around,\npinch to zoom", 15, 600).apply { icon(R.drawable.drag, 18); pad(14, 10); background = shape(INK.alpha(0.5f)) }; private val menus = FrameLayout(context)
     init {
         val racers = context.row(6, *animals.toTypedArray()).apply { setPadding(dp(4), dp(4), dp(4), dp(4)); background = shape(INK.alpha(0.55f)).apply { setStroke(dp(1), WHITE.alpha(0.16f)) } }; val race = context.primary("Race", R.drawable.flag, true) { host.start() }; main = race
         background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(0)).apply { setColors(intArrayOf(INK.alpha(0.30f), 0, 0, INK.alpha(0.60f)), floatArrayOf(0f, 0.30f, 0.48f, 1f)) }
-        menus.clipChildren = false; menus.setPadding(safe.left, dp(20), safe.right, dp(20)); menus.addView(Headline(context, "Frostbelly", 50f), at(Gravity.TOP or Gravity.CENTER_HORIZONTAL))
+        menus.clipChildren = false; menus.setPadding(safe.left, dp(20), safe.right, dp(20)); menus.addView(Headline(context, "Frostbelly", 50f), at(Gravity.TOP or Gravity.START).apply { topMargin = dp(48); marginStart = dp(8) })
         menus.addView(context.column(11, Fit(context, dp(12), context.row(8, course, busy.also { it.minimumWidth = 0 }), racers), context.row(0, best.apply { setPadding(0, 0, dp(14), 0) }, style), Centred(context, dp(16), context.secondary("How to play", R.drawable.question) { host.open(Sheet.HELP) }, race, context.secondary("Settings", R.drawable.gear) { host.open(Sheet.SETTINGS) })), at(Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL))
-        busy.layoutParams.width = dp(24); busy.layoutParams.height = dp(24); addView(menus, at(Gravity.FILL, -1, -1)); addView(hint, at(Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply { topMargin = dp(92) }); hint.visibility = if (host.settings.hasLooked) GONE else VISIBLE
+        busy.layoutParams.width = dp(24); busy.layoutParams.height = dp(24); addView(menus, at(Gravity.FILL, -1, -1)); addView(hint, at(Gravity.TOP or Gravity.START).apply { topMargin = dp(138); marginStart = safe.left + dp(8) }); hint.visibility = if (host.settings.hasLooked) GONE else VISIBLE
     }
     fun looking(now: Boolean) { menus.animate().alpha(if (now) 0.12f else 1f).setDuration(250); if (now) hint.visibility = GONE }
     override fun update(h: Hud) {
@@ -82,7 +82,7 @@ class RaceScreen(host: Host, context: Context, private val safe: Edges) : Screen
 class HelpScreen(host: Host, context: Context, animal: Animal, button: String, icon: Int, done: () -> Unit) : Screen(host, context) {
     init {
         val steer = if (host.settings.tilt) Triple(R.drawable.phone, "Steer", "Turn your device like a steering wheel.") else Triple(R.drawable.drag, "Steer", "Drag left or right on the left side of the screen.")
-        val tips = listOf(steer, Triple(R.drawable.tap, "Jump", "Tap to hop, or flick up. Hold, then let go, to jump higher."), Triple(R.drawable.spin, "Tricks", "Flick any way in the air, or tap for the ${animal.move}. Land it for a speed boost!"), Triple(R.drawable.wind, "Paddle & brake", "Paddle gets you moving when you're slow. Brake for tight turns."))
+        val tips = listOf(steer, Triple(R.drawable.tap, "Jump", "Tap to hop, or flick up. Hold, then let go, to jump higher."), Triple(R.drawable.spin, "Tricks", "Flick any way in the air, or tap for the ${animal.move}. Land it for a speed boost. More tricks, more boost!"), Triple(R.drawable.wind, "Paddle & brake", "Paddle gets you moving when you're slow. Brake for tight turns."))
         val go = context.primary(button, icon, done = done); main = go
         val all = LinearLayout(context).apply { tips.forEachIndexed { i, (art, title, text) -> addView(context.column(8, Picture(context, art, 34, GOLD), context.label(title, 17, 700), context.label(text, 15, 400).apply { setLineSpacing(0f, 1.12f) }), LinearLayout.LayoutParams(dp(168), -2).apply { if (i > 0) marginStart = dp(14) }) } }
         show(panel(context.label("How to play", 32, 900), all, go, gap = 20))

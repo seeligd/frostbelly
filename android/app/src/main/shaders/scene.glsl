@@ -115,7 +115,33 @@ vec3 wildGround(vec3 world, vec3 V, float dist, vec3 N, float steep, float ice, 
     return color;
 }
 
-/// Old stonework (1.0) or the windows of a tower (2.0), with creepers climbing over both.
+/// The windows of a tower, one per unit of `q`: punched (2), ribbons (3), a glass wall (4), tall ones between piers (5), or balconies (6).
+/// `lost` near 1 is where the panes have all gone, and `decay` is slow noise, quick noise, and noise drawn out downwards: they take away walls and bring in ivy.
+vec3 facade(vec3 wall, float kind, vec2 q, float lost, vec3 decay) {
+    if (kind > 4.5 && kind < 5.5) q.x *= 1.3;
+    vec2 g = fract(q), cell = floor(q), lo = vec2(0.14, 0.20), hi = vec2(0.86, 0.82); float soft = fwidth(q.x) + fwidth(q.y), seen = 1.0 - smoothstep(0.6, 1.6, soft), r = hash21(cell), s = hash21(cell + 17.0), panes = 0.24;
+    if (kind > 5.5) { lo = vec2(0.03, 0.22); hi = vec2(0.97, 0.90); panes = 0.12; }
+    else if (kind > 4.5) { lo = vec2(0.27, 0.08); hi = vec2(0.73, 0.88); panes = 0.30; }
+    else if (kind > 3.5) { lo = vec2(0.05, 0.06); hi = vec2(0.95, 0.95); panes = 0.80; }
+    else if (kind > 2.5) { lo = vec2(-0.5, 0.32); hi = vec2(1.5, 0.80); panes = 0.55; }
+    float hole = smoothstep(0.0, 0.04 + soft, min(min(g.x - lo.x, hi.x - g.x), min(g.y - lo.y, hi.y - g.y))) * seen;
+    vec3 pane = r < panes * (1.0 - lost) ? mix(vec3(0.10, 0.21, 0.22), vec3(0.27, 0.42, 0.41), s) : vec3(0.018, 0.034, 0.034) * (0.5 + 1.4 * s);
+    if (kind < 3.5 && r < 0.5 && s > 0.6 && g.y > 0.95 - 0.55 * s) pane = mix(vec3(0.30, 0.27, 0.19), vec3(0.26, 0.14, 0.09), step(0.8, s));       // a blind left half down
+    if (kind > 5.5 && g.y < 0.46 && s < 0.7) pane = wall * (0.55 + 0.35 * step(0.40, g.y));       // the rail of a balcony
+    float band = smoothstep(lo.y - 0.12, lo.y - 0.08, g.y) * (1.0 - smoothstep(lo.y - 0.02, lo.y, g.y));
+    wall *= 1.0 + 0.30 * band * seen; if (kind > 4.5 && kind < 5.5) wall *= 1.0 - 0.28 * seen * step(abs(g.x - 0.5), 0.32);
+    wall *= mix(1.0, 0.86 + 0.28 * hash21(cell * vec2(0.0, 1.0) + 5.0), seen);       // some storeys more weathered than others
+    vec3 front = mix(wall, pane, hole) * (1.0 - 0.45 * smoothstep(0.50, 0.72, decay.z + (decay.y - 0.5) * 0.2)) * mix(0.66, 1.0, seen);       // streaks of dirt
+    // Walls fallen away in ragged patches: bare floors, a few columns, and the dark behind.
+    float gone = smoothstep(0.625, 0.640, decay.x + (decay.y - 0.5) * 0.16), rim = smoothstep(0.600, 0.625, decay.x + (decay.y - 0.5) * 0.16) - gone;
+    float bones = max(1.0 - smoothstep(0.10, 0.13 + soft, g.y), 1.0 - smoothstep(0.07, 0.10 + soft, abs(fract(q.x * 0.5) - 0.5)));
+    front = mix(front * (1.0 - 0.45 * rim), mix(vec3(0.016, 0.026, 0.024), wall * 0.62, bones * mix(0.5, 1.0, seen)), gone);
+    // Ivy in hanging tongues, thickest at the holes, and tufts rooted on the sills.
+    float ivy = smoothstep(0.545, 0.585, decay.z * 0.62 + decay.y * 0.26 + decay.x * 0.16 + 0.05 * rim), tuft = step(0.62, hash21(cell + 31.0)) * step(g.y, lo.y + 0.42 * decay.y) * step(abs(g.x - 0.5), 0.46) * seen;
+    return mix(front, mix(vec3(0.022, 0.050, 0.016), vec3(0.115, 0.190, 0.050), saturate(decay.y * 1.5 - 0.25)), max(ivy, tuft));
+}
+
+/// Old stonework (1.0) or the front of a tower (2.0 to 6.0), with creepers climbing over both.
 vec3 wildWall(vec3 albedo, float material, vec3 world, vec3 N, float moss) {
     float along = abs(N.x) > 0.5 ? world.z : world.x; vec2 p = vec2(along, world.y);
     float n = texture(noiseMap, p * 0.21).b, fine = texture(noiseMap, p * 0.9).b, creep = texture(noiseMap, p * (material < 1.5 ? vec2(0.060, 0.022) : vec2(0.017, 0.007))).b;
@@ -124,9 +150,7 @@ vec3 wildWall(vec3 albedo, float material, vec3 world, vec3 N, float moss) {
         float joint = smoothstep(0.03, 0.07 + soft, min(0.5 - g.x, (0.5 - g.y) * 0.6));
         albedo *= mix(1.0, mix(0.45, 0.78 + 0.45 * hash21(floor(q)), joint), seen) * (0.72 + 0.56 * n);
     } else {
-        vec2 q = p / vec2(2.6, 3.6), g = fract(q); float soft = fwidth(q.x) + fwidth(q.y), seen = 1.0 - smoothstep(0.6, 1.6, soft), r = hash21(floor(q));
-        float hole = smoothstep(0.0, 0.04 + soft, min(min(g.x - 0.14, 0.86 - g.x), min(g.y - 0.20, 0.82 - g.y)));
-        albedo *= 0.70 + 0.6 * n; albedo = mix(albedo, r < 0.22 ? vec3(0.16, 0.30, 0.31) : vec3(0.018, 0.034, 0.034), hole * seen); albedo = mix(albedo, albedo * 0.62, 1.0 - seen);
+        albedo = facade(albedo * (0.70 + 0.6 * n), material, p / vec2(2.6, 3.6), smoothstep(0.52, 0.60, texture(noiseMap, p * 0.013).b), vec3(texture(noiseMap, p * 0.019 + 0.37).b, fine, texture(noiseMap, p * vec2(0.062, 0.0085) + 0.71).b));
     }
     return mix(albedo, mossColor(saturate(fine * 1.1 - 0.05)), smoothstep(0.52, 0.60, creep + (fine - 0.5) * 0.22) * saturate(moss * 1.4));
 }
@@ -169,23 +193,25 @@ void main() {
 // MARK: Distant mountains (a real mesh that stays centred on the camera)
 
 #ifdef mountainVertex
-layout(location = 0) in vec3 position; layout(location = 1) in vec4 normal; OUT(0) vec3 local; OUT(1) vec3 N0;
-void main() { local = position; N0 = normal.xyz; gl_Position = u.viewProj * vec4(position + u.camera.xyz, 1); }
+layout(location = 0) in vec3 position; layout(location = 1) in vec4 normal; layout(location = 2) in vec4 tone; layout(location = 3) in uvec4 extra; OUT(0) vec3 local; OUT(1) vec3 N0; OUT(2) vec3 tint; OUT(3) flat float material;
+void main() { tint = tone.rgb; material = float(extra.x); local = position; N0 = normal.xyz; gl_Position = u.viewProj * vec4(position + u.camera.xyz, 1); }
 #endif
 #ifdef mountainFragment
-OUT(0) vec3 local; OUT(1) vec3 N0; layout(location = 0) out vec4 color;
+OUT(0) vec3 local; OUT(1) vec3 N0; OUT(2) vec3 tint; OUT(3) flat float material; layout(location = 0) out vec4 color;
 void main() {
     vec3 N = normalize(N0), dir = normalize(local); vec4 n = texture(noiseMap, local.xz * 0.0011 + local.y * 0.0004), f = texture(noiseMap, local.xz * 0.005 + local.y * 0.003);
     N = normalize(N + vec3(f.r - 0.5, 0, f.g - 0.5) * 0.9 + vec3(n.r - 0.5, 0, n.g - 0.5) * 0.6);
     float lit = smoothstep(-0.05, 0.55, dot(N, u.sun.xyz)), rock = 1.0 - smoothstep(0.50, 0.66, N.y + (f.b - 0.5) * 0.5 + (n.b - 0.5) * 0.3), away = length(local.xz);
     vec3 albedo = mix(vec3(0.92, 0.94, 1.0), mix(vec3(0.20, 0.21, 0.27), u.rock.rgb, 0.6) * (0.75 + 0.5 * texture(noiseMap, vec2(local.y * 0.006, 0.3)).b), rock);
     if (u.glow.w > 0.5) {       // the far towers of the lost city
-        vec3 G = normalize(N0); vec2 q = vec2(abs(G.x) > 0.5 ? local.z : local.x, local.y) / vec2(11, 15), g = fract(q);
-        float hole = step(0.16, g.x) * step(g.x, 0.84) * step(0.22, g.y) * step(g.y, 0.80) * step(abs(G.y), 0.5), green = smoothstep(0.50, 0.66, texture(noiseMap, q * vec2(0.045, 0.02)).b);
-        lit = saturate(dot(G, u.sun.xyz)); albedo = mix(vec3(0.30, 0.34, 0.31) * (1.0 - 0.62 * hole), vec3(0.07, 0.13, 0.05), green * 0.8);
+        vec3 G = normalize(N0); vec2 q = vec2(abs(G.x) > 0.5 ? local.z : local.x, local.y) / vec2(11, 15);
+        float green = smoothstep(0.50, 0.66, texture(noiseMap, q * vec2(0.045, 0.02)).b);
+        lit = saturate(dot(G, u.sun.xyz)); vec3 front = facade(tint, material, q, smoothstep(0.52, 0.60, texture(noiseMap, q * 0.04 + 0.3).b), vec3(texture(noiseMap, q * 0.062 + 0.37).b, texture(noiseMap, q * 0.9).b, texture(noiseMap, q * vec2(0.16, 0.026) + 0.71).b));
+        albedo = mix(material > 0.5 ? front : tint, vec3(0.07, 0.13, 0.05), green * 0.8 * step(0.5, material));
     }
     vec3 col = albedo * (u.sunColor.rgb * u.sun.w * 0.80 * lit + u.ambient.rgb * 1.15);
     float fog = 0.36 + 0.22 * smoothstep(1100.0, 2200.0, away) + 0.42 * (1.0 - smoothstep(-230.0, 40.0, local.y)) + 1.0 - smoothstep(960.0, 1080.0, away);
+    if (u.glow.w > 0.5) fog += 0.4 * (1.0 - smoothstep(-310.0, -170.0, local.y));       // no tower shows its foot
     color = vec4(mix(col, fogColor(dir), saturate(fog)), 1);
 }
 #endif

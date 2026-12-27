@@ -140,7 +140,7 @@ void Game::handleEvents() {
         }
         case Event::tricked: lastTrick = Flick(e.index); sound(Audio::whoosh); break;
         case Event::landedTricks:
-            particles.sparkle(p + V3{0, 0.5f, 0}, v); sound(Audio::power); if (live) { buzz(0.6f); say(e.index > 1 ? std::to_string(e.index) + "x combo!" : std::string(trickName(character, lastTrick)) + "!"); } break;
+            particles.sparkle(p + V3{0, 0.5f, 0}, v); sound(Audio::power); if (live) { buzz(0.6f); say(e.index > 1 ? std::to_string(e.index) + "x combo boost!" : std::string(trickName(character, lastTrick)) + " boost!"); } break;
         case Event::tumbled: shake = max(shake, 0.7f); puppet.spin = 1; particles.burst(p, v, 60, 3); sound(Audio::crash); if (live) { buzz(1); say("Oof!"); } break;
         case Event::comboLost: if (live) say("Combo lost!"); break;
         case Event::fell: particles.burst(p, v * 0.3f, 40, 2); sound(Audio::whoosh); if (live) { buzz(1); say("Whoops!"); } break;

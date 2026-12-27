@@ -70,6 +70,8 @@ public struct Racer: Sendable {
     private var stuck: Float = 0, queued: Flick?, queueTime: Float = 0, pressedInAir = false, reward: Float = 0
     /// A landed combo only counts for good after a clean moment on the snow.
     static let comboGrace: Float = 1.2
+    /// What each trick in a landed combo is worth: metres per second at once, and seconds of boost after.
+    static let trickKick: Float = 1.8, trickBoost: Float = 1.2, boostLimit: Float = 6, topSpeed: Float = 44
     private var unsettled: (time: Float, tricks: Int, boost: Float) = (0, 0, 0)
 
     public init(course: Course, handling: Handling = Handling()) {
@@ -204,7 +206,7 @@ public struct Racer: Sendable {
             if state.braking { decel += lerp(7.5, 2.2, ice) }
             v *= max(0, now - decel * dt) / now
         }
-        if state.boost > 0, !state.braking { v += fwd * (10 * max(0, 1 - now / 44)) * dt }
+        if state.boost > 0, !state.braking { v += fwd * (10 * max(0, 1 - now / Self.topSpeed)) * dt }
         if state.paddling, now < Self.paddleLimit { v += fwd * (6.5 * handling.paddle * (1 - now / Self.paddleLimit)) * dt }
         state.velocity = v
     }
@@ -283,7 +285,7 @@ public struct Racer: Sendable {
 
     private mutating func complete(_ trick: Flick) {
         state.trick = nil; state.combo += 1; state.tricks += 1
-        reward += trick == .signature ? 1.5 : 0.9
+        reward += trick == .signature ? 1.4 : 1        // the longer move pays a little more
     }
 
     /// Finishing a trick before touchdown pays out in speed; landing halfway through hurts.
@@ -295,8 +297,11 @@ public struct Racer: Sendable {
                 loseCombo(); events.append(.tumbled)
             }
         }
-        if state.combo > 0 { state.boost = min(4, state.boost + reward); events.append(.landedTricks(state.combo))
-            unsettled = (Self.comboGrace, unsettled.tricks + state.combo, unsettled.boost + reward)
+        if state.combo > 0 {
+            let speed = simd_length(state.velocity), seconds = Self.trickBoost * reward
+            if speed > 1 { state.velocity *= 1 + min(Self.trickKick * reward, max(0, Self.topSpeed - speed)) / speed }
+            state.boost = min(Self.boostLimit, state.boost + seconds); events.append(.landedTricks(state.combo))
+            unsettled = (Self.comboGrace, unsettled.tricks + state.combo, unsettled.boost + seconds)
         }
         state.combo = 0; reward = 0
     }
@@ -305,7 +310,7 @@ public struct Racer: Sendable {
         let p = state.position + SIMD3(0, 0.45, 0)
         for (i, item) in course.powerUps.enumerated() where !takenPowers[i] && simd_distance_squared(p, item.position) < 1.9 * 1.9 {
             takenPowers[i] = true
-            switch item.kind { case .speed: state.boost = 3; case .jump: state.superJump = 9; case .magnet: state.magnet = 9 }
+            switch item.kind { case .speed: state.boost = max(state.boost, 3); case .jump: state.superJump = 9; case .magnet: state.magnet = 9 }
             events.append(.power(i))
         }
     }
