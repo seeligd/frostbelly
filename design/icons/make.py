@@ -50,15 +50,31 @@ headon = dict(sky=("#8fd6ff", "#2f8fe6"), night=("#4f78c4", "#26407f"), layers=[
 ])
 
 # 3. The belly is the mountain
-# Well inside the ridges all the way down, with snow on both sides.
-TRACK = "M512 562 C562 596 612 640 600 694 C588 752 512 776 490 832 C468 892 536 956 640 1024 L372 1024 C310 930 312 846 366 780 C410 728 500 712 528 668 C548 634 534 596 512 562 Z"
+# Well inside the ridges all the way down, with snow on both sides. All these shapes carry on past the square, for wider pictures.
+TRACK = "M512 562 C562 596 612 640 600 694 C588 752 512 776 490 832 C468 892 536 956 640 1024 L1215 1400 L620 1400 L372 1024 C310 930 312 846 366 780 C410 728 500 712 528 668 C548 634 534 596 512 562 Z"
+BELLY = "M512 512 C540 512 556 530 580 562 L700 716 C724 746 752 744 780 720 C808 698 836 704 860 736 L1024 940 L1784 1800 L-760 1800 L0 900 L150 724 C176 694 206 690 236 716 C264 740 296 738 322 704 L444 562 C468 530 484 512 512 512 Z"
+FAR = ["M-900 1760 L0 760 L180 560 C206 532 236 532 262 560 L420 740 L1024 1760 Z", "M1924 1760 L1024 740 L870 560 C842 530 812 530 786 560 L600 760 L300 1760 Z"]
+BEAK = "M512 330 C560 330 604 360 612 388 C594 426 552 462 512 474 C472 462 430 426 412 388 C420 360 464 330 512 330 Z"
+
+# Light comes from the upper left. Soft edges are stacks of faint shifted copies, because not every SVG reader can blur.
+def fade(name, top, bottom, y1, y2): return f'<defs><linearGradient id="{name}" gradientUnits="userSpaceOnUse" x1="0" y1="{y1}" x2="0" y2="{y2}"><stop offset="0" stop-color="{top}"/><stop offset="1" stop-color="{bottom}"/></linearGradient></defs>'
+def inside(name, d, f, dx, dy, strength, steps=16):
+    """Shade along the edges of a shape that (dx, dy) points away from, kept inside it."""
+    return (f'<defs><clipPath id="{name}"><path d="{d}"/></clipPath></defs><g clip-path="url(#{name})">' + "".join(
+        f'<path d="M-2000 -2000 H3000 V3000 H-2000 Z {d}" fill="{f}" fill-rule="evenodd" fill-opacity="{strength / steps:.4f}" transform="translate({dx * i / steps:.1f} {dy * i / steps:.1f})"/>' for i in range(1, steps + 1)) + "</g>")
+def under(d, f, dy, spread, strength, steps=14):
+    """A soft shadow behind a shape."""
+    return "".join(f'<path d="{d}" fill="{f}" stroke="{f}" stroke-width="{spread * i / steps:.1f}" stroke-linejoin="round" opacity="{strength / steps:.4f}" transform="translate(0 {dy})"/>' for i in range(1, steps + 1))
+track = (fade("run", "#ff7a55", "#f4532f", 562, 1024) + p(TRACK, "url(#run)") + inside("cut", TRACK, "#7a1405", 30, 26, 0.62) + inside("lit", TRACK, "#ffc2a6", -9, -7, 0.75, 6))
+belly = fade("snow", "#ffffff", "#dbe9f7", 560, 1024) + p(BELLY, "url(#snow)") + inside("ridge", BELLY, "#7fa3cf", -34, 10, 0.5)
+far = fade("ice", "#6fa3e2", "#4374b4", 540, 900) + "".join(p(d, "url(#ice)") + inside(f"far{i}", d, "#1d3c70", -30, 10, 0.5) for i, d in enumerate(FAR))
+beak = fade("gold", "#ffc65c", "#f59a22", 330, 474) + p(BEAK, "url(#gold)") + inside("chin", BEAK, "#b35a08", -8, -20, 0.4)
 mark = dict(sky=("#223a69", "#101c3b"), night=("#1a2c55", "#080f24"), layers=[
-    ("Beak and eyes", True, [("beak", p("M512 330 C560 330 604 360 612 388 C594 426 552 462 512 474 C472 462 430 426 412 388 C420 360 464 330 512 330 Z", GOLD)),
-      ("eyes", mirror(c(330, 300, 46, WHITE)))]),
-    ("Track", False, [("track", p(TRACK, CORAL))]),
-    ("Belly", True, [("belly", p("M512 512 C540 512 556 530 580 562 L700 716 C724 746 752 744 780 720 C808 698 836 704 860 736 L1024 940 L1024 1024 L0 1024 L0 900 L150 724 C176 694 206 690 236 716 C264 740 296 738 322 704 L444 562 C468 530 484 512 512 512 Z", WHITE))]),
-    ("Far slope", True, [("far", p("M0 760 L180 560 C206 532 236 532 262 560 L420 740 L1024 1024 L0 1024 Z", "#5b8fd0") + p("M1024 740 L870 560 C842 530 812 530 786 560 L600 760 L700 1024 L1024 1024 Z", "#5b8fd0"))]),
-])
+    ("Beak and eyes", True, [("beak", beak), ("eyes", mirror(c(330, 300, 46, WHITE)))]),
+    ("Track", False, [("track", track)]),
+    ("Belly", True, [("belly", belly)]),
+    ("Far slope", True, [("far", far)]),
+], shade={"beak": under(BEAK, "#050b1c", 12, 40, 0.45), "belly": under(BELLY, "#0a1a3a", 4, 64, 0.5), "far": "".join(under(d, "#050b1c", 4, 56, 0.4) for d in FAR)})
 
 # 4. A capybara with a yuzu on its head
 FUR, FURD, MUZ = "#b9763f", "#8a5229", "#d99a5f"
@@ -91,13 +107,13 @@ def write(name, icon):
     (folder / "icon.json").write_text(json.dumps(doc, indent=2) + "\n")
     a, b = icon["sky"]
     defs = f'<defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="{a}"/><stop offset="1" stop-color="{b}"/></linearGradient></defs>'
-    art = "".join(body for _, _, layers in reversed(icon["layers"]) for _, body in reversed(layers))
+    # Icon Composer casts the shadows between layers itself; the flat drawing needs its own.
+    art = "".join(icon.get("shade", {}).get(n, "") + body for _, _, layers in reversed(icon["layers"]) for n, body in reversed(layers))
     (HERE / f"{name}.svg").write_text(svg('<rect width="1024" height="1024" fill="url(#sky)"/>' + art, defs))
 
 def beyond(body):
-    """The Snow belly slopes and track carried on past the edges of the square, for wider pictures."""
-    return (p("M0 760 L-900 1760 L1924 1760 L1024 740 L512 1000 Z", "#5b8fd0") + body["far"] + p("M0 900 L-760 1800 L1784 1800 L1024 940 L512 1000 Z", WHITE) + body["belly"]
-            + p("M372 1024 L640 1024 L1215 1400 L620 1400 Z", CORAL) + body["track"])
+    """The Snow belly slopes and track, with the shadows between them, for pictures wider than the square."""
+    return mark["shade"]["far"] + body["far"] + mark["shade"]["belly"] + body["belly"] + body["track"]
 
 def android():
     """The chosen icon as Android's two layers. A phone shows the middle two thirds, cut to a circle or another shape."""
@@ -106,7 +122,7 @@ def android():
     def fit(body): return g(body, "translate(512 512) scale(0.92) translate(-512 -540)")
     defs = f'<defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0.17" stop-color="{a}"/><stop offset="0.83" stop-color="{b}"/></linearGradient></defs>'
     (HERE / "android-back.svg").write_text(wide('<rect x="-256" y="-256" width="1536" height="1536" fill="url(#sky)"/>' + fit(beyond(parts)), defs))
-    (HERE / "android-front.svg").write_text(wide(fit(parts["beak"] + parts["eyes"])))
+    (HERE / "android-front.svg").write_text(wide(fit(mark["shade"]["beak"] + parts["beak"] + parts["eyes"])))
 
 if __name__ == "__main__":
     for name, icon in ICONS.items(): write(name, icon)

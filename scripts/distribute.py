@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
-"""Ensure the internal TestFlight group exists, then report the state of a build."""
+"""Make sure a build reaches the internal TestFlight group, then add it to the external group and submit it for beta review."""
 import argparse, os, time
 from asc_client import call
 
-APP, GROUP = '6851891837', 'Snowbelly Internal'
+APP, GROUP, EXTERNAL = '6851891837', 'Snowbelly Internal', 'Beta'
 OWNER = os.environ.get('TESTFLIGHT_TESTER_ID')      # who to add to an empty group; kept in scripts/testflight.local.env
 
 p = argparse.ArgumentParser(description=__doc__)
-p.add_argument('--build', required=True); p.add_argument('--wait', type=int, default=45)
+p.add_argument('--build', required=True); p.add_argument('--notes', required=True, help='what to test, shown to testers')
+p.add_argument('--wait', type=int, default=45)
 a = p.parse_args()
 groups = call('GET', f'/v1/apps/{APP}/betaGroups')['data']
 group = next((g for g in groups if g['attributes']['name'] == GROUP), None)
@@ -35,3 +36,23 @@ while True:
         break
     time.sleep(10)
 print(*(states or ['no builds visible yet']), sep='\n')
+if not r['data'] or any(s[2] != 'VALID' for s in states):
+    raise SystemExit('Not submitted to external testers: still processing. Run this again later.')
+
+outside = next((g for g in groups if g['attributes']['name'] == EXTERNAL and not g['attributes']['isInternalGroup']), None)
+if not outside:
+    raise SystemExit(f'No external group called {EXTERNAL}')
+failed = False
+for b, (platform, version, *_) in zip(r['data'], states):
+    try:        # safe to run again: each step is skipped once it's done
+        for text in call('GET', f"/v1/builds/{b['id']}/betaBuildLocalizations")['data']:
+            if text['attributes']['whatsNew'] != a.notes:
+                call('PATCH', f"/v1/betaBuildLocalizations/{text['id']}", {'data': {'type': 'betaBuildLocalizations', 'id': text['id'], 'attributes': {'whatsNew': a.notes}}})
+        call('POST', f"/v1/betaGroups/{outside['id']}/relationships/builds", {'data': [{'type': 'builds', 'id': b['id']}]})
+        detail = lambda: call('GET', f"/v1/builds/{b['id']}/buildBetaDetail")['data']['attributes']['externalBuildState']
+        if detail() == 'READY_FOR_BETA_SUBMISSION':
+            call('POST', '/v1/betaAppReviewSubmissions', {'data': {'type': 'betaAppReviewSubmissions', 'relationships': {'build': {'data': {'type': 'builds', 'id': b['id']}}}}})
+        print('external:', EXTERNAL, platform, version, detail(), flush=True)
+    except SystemExit as error:
+        failed = True; print('external:', EXTERNAL, platform, version, 'NOT SUBMITTED:', error, flush=True)
+raise SystemExit(failed)

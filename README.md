@@ -26,7 +26,7 @@ The camera button steps through three views: behind, high and far, and first per
 Keyboard: arrows or WASD, Space, Q/E to spin, Space in the air for the signature move, C for the view, Esc. Game controllers work too (right stick for tricks, Y for the view).
 
 ## TestFlight
-`python3 scripts/testflight.py --version 0.1.0 --build 1` archives both platforms locally; `--upload` sends them.
+`python3 scripts/testflight.py --version 0.1.0 --build 1` archives both platforms locally; `--upload` sends them. Then `python3 scripts/distribute.py --build 1 --notes "What to test" --wait 900` gives them to the internal testers, adds them to the external Beta group and submits them for beta review.
 
 ## Next
 Head-to-head over Game Center: see `docs/head-to-head.md`.
