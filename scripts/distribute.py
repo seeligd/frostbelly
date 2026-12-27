@@ -30,13 +30,13 @@ while True:
     for b in r['data']:
         rel = b['relationships']
         v = inc[('preReleaseVersions', rel['preReleaseVersion']['data']['id'])]
-        d = inc[('buildBetaDetails', rel['buildBetaDetail']['data']['id'])]
-        states.append((v['platform'], v['version'], b['attributes']['processingState'], d['internalBuildState']))
+        d = rel['buildBetaDetail']['data']      # missing for a moment after an upload
+        states.append((v['platform'], v['version'], b['attributes']['processingState'], inc[('buildBetaDetails', d['id'])]['internalBuildState'] if d else 'NOT_READY'))
     if (len(states) >= 2 and all(s[3] == 'IN_BETA_TESTING' for s in states)) or time.monotonic() > end:
         break
     time.sleep(10)
 print(*(states or ['no builds visible yet']), sep='\n')
-if not r['data'] or any(s[2] != 'VALID' for s in states):
+if not r['data'] or any(s[2] != 'VALID' or s[3] == 'NOT_READY' for s in states):
     raise SystemExit('Not submitted to external testers: still processing. Run this again later.')
 
 outside = next((g for g in groups if g['attributes']['name'] == EXTERNAL and not g['attributes']['isInternalGroup']), None)
