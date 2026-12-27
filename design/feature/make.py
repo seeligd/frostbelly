@@ -16,7 +16,7 @@ def drawn():
     near = p("M-10 446 C120 404 260 420 420 470 L560 500 L-10 500 Z", WHITE)
     def tree(x, y, k): return f'<g transform="translate({x} {y}) scale({k})">' + p("M0 -100 L34 -52 L18 -52 L46 -10 L-46 -10 L-18 -52 L-34 -52 Z M-7 -12 L7 -12 L7 12 L-7 12 Z", "#5b8fd0") + p("M0 -100 L20 -72 L4 -78 L-10 -68 L-20 -72 Z M-18 -52 L18 -52 L30 -34 L8 -42 L-12 -32 L-30 -34 Z", WHITE) + "</g>"
     return (f'<defs><linearGradient id="s" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2c4a86"/><stop offset="1" stop-color="{b}"/></linearGradient></defs><rect width="1024" height="500" fill="url(#s)"/>'
-            + far + flakes + f'<g transform="translate(446 -92) scale(0.62)">{beyond(parts)}{mark["shade"]["beak"]}{parts["beak"]}{parts["eyes"]}</g>' + near + tree(70, 424, 0.62) + tree(122, 418, 0.42)
+            + far + flakes + f'<g transform="translate(446 -92) scale(0.62)">{beyond(parts)}{mark["shade"]["beak"]}{parts["beak"]}{parts["eyes"]}{parts["pupils"]}</g>' + near + tree(70, 424, 0.62) + tree(122, 418, 0.42)
             + title(56, 196, 92, WHITE, NAVY) + words(62, 250, 28, WHITE, "Slide fast. Flip big. Grab fish."))
 
 OUTLINE = f'stroke="{NAVY}" stroke-width="5" stroke-linejoin="round" paint-order="stroke"'
