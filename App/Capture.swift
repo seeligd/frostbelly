@@ -35,10 +35,13 @@ enum Capture {
         }
         // A close look at the racer: 0 is from the front, 180 from behind.
         if let k = args.firstIndex(of: "--portrait"), let degrees = Float(args[k + 1]) {
-            game.cameraOverride = { s in
+            if args.contains("--studio") { game.cameraOverride = { s in
+                let f = RacerState.direction(s.heading), a = s.heading + degrees * .pi / 180, mid = s.position + f * 0.04 + V3(0, 0.36, 0), eye = mid + V3(sin(a), 0.36, -cos(a)) * 2.75
+                return (eye, simd_normalize(mid - eye), 0.56)
+            } } else { game.cameraOverride = { s in
                 let a = s.heading + degrees * .pi / 180, eye = s.position + V3(sin(a), 0, -cos(a)) * 2.1 + V3(0, 0.95, 0)
                 return (eye, simd_normalize(s.position + V3(0, 0.40, 0) - eye), 0.62)
-            }
+            } }
         }
         if let k = args.firstIndex(of: "--power"), let n = Int(args[k + 1]) {
             let p = course.powerUps[n].position
@@ -91,7 +94,7 @@ enum Capture {
         let d = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: Renderer.outputFormat, width: w, height: h, mipmapped: false)
         d.usage = [.renderTarget]; d.storageMode = .shared
         let target = renderer.device.makeTexture(descriptor: d)!
-        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("capture"); try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("capture-\(ProcessInfo.processInfo.processIdentifier)"); try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         var t: Float = title ? 0 : -3.2, pending = times.sorted(), cpu: [Double] = []
         while let next = pending.first {
             let start = clock.now

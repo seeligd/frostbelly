@@ -90,17 +90,17 @@ void main() {
         float n = cloudNoise(p) * 0.6 + cloudNoise(p * vec2(2.3, 3.4) + 0.3) * 0.28 + cloudNoise(p * vec2(6.1, 9.0) + 0.7) * 0.12;
         col = mix(col, mix(vec3(0.80, 0.84, 0.95) * u.horizon.w, u.sunColor.rgb * 1.7, pow(max(s, 0.0), 4.0)), smoothstep(0.50, 0.78, n) * smoothstep(0.02, 0.22, dir.y) * 0.62);
     }
-    float el = dir.y / max(length(dir.xz), 1e-3), night = u.zenith.w;
+    float el = dir.y / max(length(dir.xz), 1e-3), night = u.zenith.w, stars = min(night * 2.0, 1.0), aurora = clamp(night * 2.0 - 1.0, 0.0, 1.0);
     if (night > 0.0 && dir.y > 0.0) {      // stars, then two slow curtains of aurora
         float a = atan(dir.x, -dir.z); vec2 sp = vec2(a * 90.0, asin(dir.y) * 90.0), cell = floor(sp);
         float star = hash21(cell), size = length(fract(sp) - 0.5 - (vec2(hash21(cell + 3.1), hash21(cell + 8.7)) - 0.5) * 0.7);
-        col += night * smoothstep(0.93, 1.0, star) * (1.0 - smoothstep(0.0, 0.14, size)) * (0.8 + 0.4 * sin(t * 2.0 + star * 900.0)) * 1.5;
-        for (int i = 0; i < 2; i++) {
+        col += stars * smoothstep(0.93, 1.0, star) * (1.0 - smoothstep(0.0, 0.14, size)) * (0.8 + 0.4 * sin(t * 2.0 + star * 900.0)) * 1.5;
+        for (int i = 0; i < 2 && aurora > 0.0; i++) {
             float k = float(i), q = t * 0.05 + k * 2.1;       // whole multiples of the angle, so there is no seam behind
             float wave = 0.5 + 0.20 * sin(a * 3.0 + q) + 0.14 * sin(a * 7.0 - q * 1.7 + k) + 0.08 * sin(a * 13.0 + q * 2.3), base = 0.10 + 0.13 * k + (wave - 0.5) * 0.55, h = (el - base) / (0.34 + 0.12 * k), ripple = wave * 5.0 + q;
             float rays = 0.56 + 0.20 * sin(a * 23.0 + ripple * 2.0) + 0.14 * sin(a * 41.0 - ripple * 3.0) + 0.10 * sin(a * 89.0 + ripple * 5.0);
             float body = smoothstep(0.0, 0.07, h) * exp(-max(h, 0.0) * 2.9) * smoothstep(0.05, 1.0, rays) * smoothstep(0.15, 0.75, wave);
-            col += night * body * mix(vec3(0.10, 1.05, 0.52), vec3(0.50, 0.18, 0.95), smoothstep(0.12, 0.85, h)) * (1.0 - 0.35 * k);
+            col += aurora * body * mix(vec3(0.10, 1.05, 0.52), vec3(0.50, 0.18, 0.95), smoothstep(0.12, 0.85, h)) * (1.0 - 0.35 * k);
         }
     }
     color = vec4(mix(col, fogColor(dir), 1.0 - smoothstep(-0.10, 0.06, el)), 1);

@@ -28,7 +28,7 @@ struct Branch {
     std::vector<PathNode> path; std::vector<Kicker> kickers; std::vector<IcePatch> ice; std::vector<IceRibbon> ribbons; std::vector<FishLine> fish;
     std::vector<V3> rocks, trees; std::vector<Power> powers; std::vector<Pit> pits;
 };
-enum class Sky { morning, midday, dusk, aurora, dawn, golden, overcast };
+enum class Sky { morning, midday, dusk, aurora, dawn, golden, overcast, moonlit, twilight, ember };
 
 struct CourseSpec {
     std::string id, name, level, recordKey; Sky sky; float length; int32_t seed; float treeDensity, sideSlope;

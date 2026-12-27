@@ -36,22 +36,18 @@ enum Character: Int, CaseIterable, Identifiable {
         var coat: V4
     }
     var rig: Rig {
-        switch self {
-        case .penguin: Rig(shoulder: V3(0.24, 0.385, -0.14), hip: V3(0.125, 0.21, 0.50), knot: V3(0.105, 0.668, -0.215), scarf: V3(0.48, 0.035, 0.035), tip: V3(0.86, 0.80, 0.70),
-                           eye: V4(0.1330, 0.652, -0.622, 0.55), eyeSize: V4(0.022, 0.024, 0.024, 0.85), gaze: V4(0.90, 0.10, -0.42, 0), iris: V3(0.13, 0.045, 0.018), coat: V4(0.0050, 330, 4, 0.05))
-        case .capybara: Rig(shoulder: V3(0.20, 0.28, -0.18), hip: V3(0.17, 0.22, 0.44), knot: V3(0.115, 0.695, -0.135), scarf: V3(0.025, 0.17, 0.18), tip: V3(0.80, 0.62, 0.26),
-                            eye: V4(0.1360, 0.690, -0.560, 0.72), eyeSize: V4(0.021, 0.022, 0.026, 0), gaze: V4(0.93, 0.18, -0.32, 0), iris: V3(0.07, 0.028, 0.012), coat: V4(0.024, 170, 9, 0.10))
-        case .walrus: Rig(shoulder: V3(0.31, 0.32, -0.16), hip: V3(0.10, 0.20, 0.64), knot: V3(0.150, 0.775, -0.120), scarf: V3(0.030, 0.075, 0.25), tip: V3(0.82, 0.80, 0.74),
-                          eye: V4(0.1440, 0.655, -0.612, 0.78), eyeSize: V4(0.021, 0.021, 0.023, 0), gaze: V4(0.80, 0.08, -0.58, 0), iris: V3(0.06, 0.024, 0.014), coat: V4(0, 0, 0, 0.30))
+        let (shoulder, hip) = switch self {
+        case .penguin: (V3(0.24, 0.385, -0.14), V3(0.125, 0.21, 0.50))
+        case .capybara: (V3(0.20, 0.28, -0.18), V3(0.17, 0.22, 0.44))
+        case .walrus: (V3(0.31, 0.32, -0.16), V3(0.10, 0.20, 0.64))
         }
+        // The eyes are sculpted and nobody has fur, so the painted eyes are out of the way and the coat is empty.
+        let color = Self.scarf(self)
+        return Rig(shoulder: shoulder, hip: hip, knot: Self.knot(self) + V3(0, 0.035, 0.035), scarf: color, tip: color, eye: V4(9, 9, 9, 0), eyeSize: V4(0.02, 0.02, 0.02, 0), gaze: V4(0, 0, -1, 0), iris: V3(), coat: V4())
     }
 
-    func build(cell: Float = 0.0108) -> MeshData {
-        switch self {
-        case .penguin: Self.gentoo(cell)
-        case .capybara: Self.capybara(cell)
-        case .walrus: Self.walrus(cell)
-        }
+    func build(cell: Float = 0.0162) -> MeshData {
+        switch self { case .penguin: Self.penguin(cell); case .capybara: Self.capybara(cell); case .walrus: Self.walrus(cell) }
     }
 
     /// A lighter copy of just the furred skin, since it is drawn once per layer.

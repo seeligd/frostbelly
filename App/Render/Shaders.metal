@@ -66,21 +66,21 @@ fragment float4 skyFragment(SkyOut in [[stage_in]], constant FrameUniforms &u [[
         c = mix(c, lit, cloud * 0.62);
     }
 
-    float el = dir.y / max(length(dir.xz), 1e-3), night = u.zenith.w;
+    float el = dir.y / max(length(dir.xz), 1e-3), night = u.zenith.w, stars = min(night * 2.0, 1.0), aurora = saturate(night * 2.0 - 1.0);
     if (night > 0.0 && dir.y > 0.0) {
         // Stars, then two slow curtains of aurora.
         float2 sp = float2(atan2(dir.x, -dir.z) * 90.0, asin(dir.y) * 90.0), cell = floor(sp);
         float star = hash21(cell), size = length(fract(sp) - 0.5 - (float2(hash21(cell + 3.1), hash21(cell + 8.7)) - 0.5) * 0.7);
-        c += night * smoothstep(0.93, 1.0, star) * smoothstep(0.14, 0.0, size) * (0.8 + 0.4 * sin(u.camera.w * 2 + star * 900)) * 1.5;
+        c += stars * smoothstep(0.93, 1.0, star) * smoothstep(0.14, 0.0, size) * (0.8 + 0.4 * sin(u.camera.w * 2 + star * 900)) * 1.5;
         float az = atan2(dir.x, -dir.z) / (2 * PI), t = u.camera.w;
-        for (int i = 0; i < 2; i++) {
+        for (int i = 0; i < 2 && aurora > 0.0; i++) {
             float a = az * 2 * PI, q = t * 0.05 + i * 2.1;       // whole multiples of the angle, so there is no seam behind
             float wave = 0.5 + 0.20 * sin(a * 3 + q) + 0.14 * sin(a * 7 - q * 1.7 + i) + 0.08 * sin(a * 13 + q * 2.3);
             float base = 0.10 + 0.13 * i + (wave - 0.5) * 0.55, h = (el - base) / (0.34 + 0.12 * i);
             float ripple = wave * 5 + q;
             float rays = 0.56 + 0.20 * sin(a * 23 + ripple * 2) + 0.14 * sin(a * 41 - ripple * 3) + 0.10 * sin(a * 89 + ripple * 5);
             float body = smoothstep(0.0, 0.07, h) * exp(-max(h, 0.0) * 2.9) * smoothstep(0.05, 1.0, rays) * smoothstep(0.15, 0.75, wave);
-            c += night * body * mix(float3(0.10, 1.05, 0.52), float3(0.50, 0.18, 0.95), smoothstep(0.12, 0.85, h)) * (1.0 - 0.35 * i);
+            c += aurora * body * mix(float3(0.10, 1.05, 0.52), float3(0.50, 0.18, 0.95), smoothstep(0.12, 0.85, h)) * (1.0 - 0.35 * i);
         }
     }
     c = mix(c, fogColor(dir, u), smoothstep(0.06, -0.10, el));

@@ -43,7 +43,7 @@ public struct FishLine: Sendable {
     }
 }
 
-public enum Sky: Sendable { case morning, midday, dusk, aurora, dawn, golden, overcast }
+public enum Sky: Sendable { case morning, midday, dusk, aurora, dawn, golden, overcast, moonlit, twilight, ember }
 
 public struct CourseSpec: Sendable {
     public var id: String, name: String, level: String, sky: Sky, length: Float, seed: Int32

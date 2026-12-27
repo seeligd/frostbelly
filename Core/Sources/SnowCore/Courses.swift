@@ -100,7 +100,7 @@ public enum Courses {
 
     /// A narrow, winding half-pipe with long sheets of ice. Ride the walls to hold your line.
     public static let blueIceCanyon = CourseSpec(
-        id: "blue-ice-canyon", name: "Blue Ice Canyon", level: "Hard", sky: .dusk, length: 1600, seed: 57,
+        id: "blue-ice-canyon", name: "Blue Ice Canyon", level: "Hard", sky: .twilight, length: 1600, seed: 57,
         sections: [
             CourseSection(-40, slope: 0.10, center: 0, width: 13), CourseSection(10, slope: 0.28, center: 0, width: 13),
             CourseSection(100, slope: 0.32, center: 4, width: 10, wall: 0.05), CourseSection(190, slope: 0.33, center: -26, width: 9, wall: 0.085),

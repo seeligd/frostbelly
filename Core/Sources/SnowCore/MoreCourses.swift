@@ -39,7 +39,7 @@ extension Courses {
 
     /// Forest paths linking three big frozen lakes. Set your line before you reach the ice.
     public static let lanternLakes = CourseSpec(
-        id: "lantern-lakes", name: "Lantern Lakes", level: "Medium", sky: .golden, length: 2000, seed: 173,
+        id: "lantern-lakes", name: "Lantern Lakes", level: "Medium", sky: .moonlit, length: 2000, seed: 173,
         sections: [
             CourseSection(-40, slope: 0.10, center: 0, width: 14), CourseSection(15, slope: 0.28, center: 0, width: 13),
             CourseSection(120, slope: 0.37, center: 14, width: 10, wall: 0.07), CourseSection(220, slope: 0.38, center: -14, width: 9.5, wall: 0.075),
@@ -131,7 +131,7 @@ extension Courses {
 
     /// A narrow raised spine with cliffs at the end of each stretch. Fall off and you are in the slow, rocky valley below.
     public static let razorbackRidge = CourseSpec(
-        id: "razorback-ridge", name: "Razorback Ridge", level: "Expert", sky: .midday, length: 1560, seed: 251,
+        id: "razorback-ridge", name: "Razorback Ridge", level: "Expert", sky: .ember, length: 1560, seed: 251,
         sections: [
             CourseSection(-40, slope: 0.12, center: 0, width: 15), CourseSection(15, slope: 0.34, center: 0, width: 16, wall: 0.04),
             CourseSection(110, slope: 0.41, center: 0, width: 20, wall: 0.06), CourseSection(220, slope: 0.41, center: 9, width: 22, wall: 0.07), CourseSection(330, slope: 0.41, center: -7, width: 22, wall: 0.07),
@@ -157,7 +157,7 @@ extension Courses {
 
     /// The whole mountain in one run: forest, a fork, a canyon, a river, moguls, a lake and a big finish.
     public static let longWayDown = CourseSpec(
-        id: "long-way-down", name: "The Long Way Down", level: "Medium", sky: .morning, length: 3500, seed: 307,
+        id: "long-way-down", name: "The Long Way Down", level: "Medium", sky: .dusk, length: 3500, seed: 307,
         sections: [
             CourseSection(-40, slope: 0.10, center: 0, width: 16), CourseSection(15, slope: 0.26, center: 0, width: 16),
             CourseSection(140, slope: 0.33, center: 16, width: 13, wall: 0.04), CourseSection(260, slope: 0.33, center: -16, width: 12, wall: 0.05), CourseSection(380, slope: 0.33, center: 0, width: 16, wall: 0.04),

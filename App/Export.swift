@@ -59,7 +59,7 @@ enum Export {
         func powers(_ w: inout Writer, _ a: [(PowerKind, Float, Float)]) { w.list(a) { $0.i($1.0.rawValue); $0.f($1.1, $1.2) } }
         func pits(_ w: inout Writer, _ a: [Pit]) { w.list(a) { $0.f($1.d, $1.length, $1.u, $1.width); $0.i($1.bridge == nil ? 0 : 1); $0.f($1.bridge?.u ?? 0, $1.bridge?.half ?? 0) } }
         func ribbons(_ w: inout Writer, _ a: [IceRibbon]) { w.list(a) { $0.f($1.from, $1.to, $1.cover) } }
-        let sky = switch s.sky { case .morning: 0; case .midday: 1; case .dusk: 2; case .aurora: 3; case .dawn: 4; case .golden: 5; case .overcast: 6 }
+        let sky = switch s.sky { case .morning: 0; case .midday: 1; case .dusk: 2; case .aurora: 3; case .dawn: 4; case .golden: 5; case .overcast: 6; case .moonlit: 7; case .twilight: 8; case .ember: 9 }
         w.s(s.id); w.s(s.name); w.s(s.level); w.s(s.recordKey); w.i(sky); w.f(s.length); w.i(Int(s.seed)); w.f(s.treeDensity, s.sideSlope)
         w.list(s.sections) { $0.f($1.d, $1.slope, $1.center, $1.halfWidth, $1.wall, $1.moguls) }
         kickers(&w, s.kickers); ice(&w, s.ice); fish(&w, s.fish); points(&w, s.rocks); points(&w, s.trees); powers(&w, s.powers); pits(&w, s.pits)
@@ -81,7 +81,7 @@ enum Export {
             for v in [r.neck, r.shoulder, r.hip, r.knot, r.scarf, r.tip] { w.v(v) }
             for v in [r.eye, r.eyeSize, r.gaze, V4(r.iris, 0), r.coat] { w.f(v.x, v.y, v.z, v.w) }
             // A little coarser than on Apple devices, for phones with much slower GPUs.
-            w.mesh(c.build(cell: 0.0125)); w.mesh(c.pelt())
+            w.mesh(c.build(cell: 0.0188)); w.mesh(c.pelt())
         }
         for l in Obstacle.Look.allCases { let m = Scenery.levels(l); w.mesh(m.near); w.mesh(m.mid); w.mesh(m.far) }
         for m in [Scenery.shrub(), Models.fish(), Models.power(.speed), Models.power(.jump), Models.power(.magnet), Models.flag(Models.rgb(0.95, 0.22, 0.10)), Models.flag(Models.rgb(0.05, 0.45, 0.60)), Models.spire()] { w.mesh(m) }
