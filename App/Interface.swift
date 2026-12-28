@@ -83,6 +83,57 @@ struct SecondaryButton: View {
     }
 }
 
+/// How hard a course is, in the signs of American ski runs. The diamonds have a light edge, to show up on dark cards.
+struct SkiSign: View {
+    let level: String
+    @ScaledMetric(relativeTo: .headline) private var size: CGFloat = 16
+    private struct Diamond: Shape {
+        func path(in r: CGRect) -> Path { Path { p in p.move(to: CGPoint(x: r.midX, y: r.minY)); p.addLine(to: CGPoint(x: r.maxX, y: r.midY)); p.addLine(to: CGPoint(x: r.midX, y: r.maxY)); p.addLine(to: CGPoint(x: r.minX, y: r.midY)); p.closeSubpath() } }
+    }
+    private var diamond: some View { Diamond().fill(.black).stroke(.white, style: StrokeStyle(lineWidth: 1.6, lineJoin: .round)).frame(width: size, height: size * 1.15) }
+    var body: some View {
+        Group {
+            switch level {
+            case "Easy": Circle().fill(Color(red: 0.16, green: 0.72, blue: 0.36)).stroke(.white, lineWidth: 1.6).frame(width: size, height: size)
+            case "Medium": RoundedRectangle(cornerRadius: 2).fill(Color(red: 0.13, green: 0.47, blue: 0.96)).stroke(.white, lineWidth: 1.6).frame(width: size * 0.92, height: size * 0.92)
+            case "Hard": diamond
+            default: HStack(spacing: 1) { diamond; diamond }
+            }
+        }.accessibilityHidden(true)
+    }
+}
+
+/// Every course with its sign, easiest first. As wide as its longest name, so that each stays on one line.
+private struct CourseMenu: View {
+    let current: String, pick: (String) -> Void, close: () -> Void
+    var body: some View {
+        ZStack {
+            Color.clear.contentShape(.rect).ignoresSafeArea().onTapGesture(perform: close).accessibilityHidden(true)
+            ViewThatFits { list(2); list(1); ScrollView { list(1) }.scrollBounceBehavior(.basedOnSize) }.padding(8)
+        }
+        .background { Button("", action: close).keyboardShortcut(.cancelAction).buttonStyle(.plain).opacity(0).accessibilityHidden(true) }
+    }
+    private func list(_ across: Int) -> some View {
+        Grid(horizontalSpacing: 6, verticalSpacing: 6) {
+            ForEach(Array(stride(from: 0, to: Courses.all.count, by: across)), id: \.self) { i in
+                GridRow { ForEach(Courses.all[i..<min(i + across, Courses.all.count)], id: \.id, content: row) }
+            }
+        }
+        .fixedSize().padding(10).background(Color.ink.opacity(0.62), in: .rect(cornerRadius: 28)).glassEffect(.regular, in: .rect(cornerRadius: 28))
+    }
+    private func row(_ c: CourseSpec) -> some View {
+        let on = c.id == current
+        return Button { pick(c.id) } label: {
+            HStack(spacing: 10) {
+                SkiSign(level: c.level).frame(minWidth: 36)
+                Text(c.name).font(.headline).fixedSize(); Spacer(minLength: 18)
+                Text(c.level).font(.subheadline.weight(.semibold)).fixedSize().opacity(0.75)
+            }.padding(.leading, 8).padding(.trailing, 16).padding(.vertical, 12).frame(maxWidth: .infinity)
+                .foregroundStyle(on ? Color.ink : .white).background(on ? Color.white : Color.white.opacity(0.08), in: .rect(cornerRadius: 18)).contentShape(.rect(cornerRadius: 18))
+        }.buttonStyle(.plain).accessibilityLabel("\(c.name) (\(c.level))").accessibilityAddTraits(on ? .isSelected : [])
+    }
+}
+
 struct TitleOverlay: View {
     let game: Game
     @Binding var settings: Bool
@@ -90,6 +141,7 @@ struct TitleOverlay: View {
     let loading: Bool, pickCourse: (String) -> Void
     @AppStorage("hasLookedAround") private var hasLooked = false
     @State private var looking = false
+    @State private var choosing = false
     @State private var lookedNow = false
     @State private var last: (CGSize, Date)?
     @State private var pinch: CGFloat = 1
@@ -110,13 +162,15 @@ struct TitleOverlay: View {
     var body: some View {
         ZStack(alignment: .top) {
             lookAround
-            menus.opacity(looking ? 0.12 : 1).animation(.easeInOut(duration: 0.25), value: looking)
-            if !hasLooked, !lookedNow, !looking {
+            menus.opacity(choosing ? 0 : looking ? 0.12 : 1).animation(.easeInOut(duration: 0.25), value: looking).allowsHitTesting(!choosing).accessibilityHidden(choosing)
+            if choosing {
+                CourseMenu(current: game.course.spec.id, pick: { id in choosing = false; if id != game.course.spec.id { pickCourse(id) } }, close: { choosing = false }).transition(.scale(scale: 0.94).combined(with: .opacity))
+            } else if !hasLooked, !lookedNow, !looking {
                 Label("Drag to look around,\npinch to zoom", systemImage: "hand.draw.fill").font(.subheadline.weight(.semibold)).fixedSize()
                     .foregroundStyle(.white).padding(.horizontal, 14).padding(.vertical, 9).background(Color.ink.opacity(0.5), in: .capsule)
                     .padding(.top, Self.nameTop + 72).padding(.leading, Self.nameLeading).frame(maxWidth: .infinity, alignment: .leading).allowsHitTesting(false).accessibilityIdentifier("lookhint")
             }
-        }
+        }.animation(.snappy(duration: 0.22), value: choosing)
     }
 
     /// The top middle belongs to iOS, which shows its Game Mode and Game Center banners there.
@@ -152,14 +206,12 @@ struct TitleOverlay: View {
                                    startPoint: .top, endPoint: .bottom).ignoresSafeArea().allowsHitTesting(false))
     }
     private var coursePicker: some View {
-        Menu {
-            ForEach(Courses.all, id: \.id) { c in Button("\(c.name) (\(c.level))") { if c.id != game.course.spec.id { pickCourse(c.id) } } }
-        } label: {
+        Button { choosing = true } label: {
             HStack(spacing: 8) {
-                Image(systemName: "mountain.2.fill"); Text(game.course.spec.name); Text(game.course.spec.level).opacity(0.75)
+                SkiSign(level: game.course.spec.level); Text(game.course.spec.name); Text(game.course.spec.level).opacity(0.75)
                 if loading { ProgressView().tint(.white).controlSize(.small) } else { Image(systemName: "chevron.up.chevron.down").font(.footnote.weight(.bold)) }
             }.font(.headline).fixedSize().padding(.horizontal, 16).padding(.vertical, 12).foregroundStyle(.white).contentShape(.capsule)
-        }.menuOrder(.fixed).buttonStyle(.plain).glassEffect(.regular.tint(.ink.opacity(0.55)).interactive(), in: .capsule).accessibilityIdentifier("course")
+        }.buttonStyle(.plain).glassEffect(.regular.tint(.ink.opacity(0.55)).interactive(), in: .capsule).accessibilityIdentifier("course")
     }
     private var racerPicker: some View {
         HStack(spacing: 6) {

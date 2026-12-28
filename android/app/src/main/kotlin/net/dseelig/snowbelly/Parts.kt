@@ -5,6 +5,7 @@ import android.content.res.ColorStateList
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
+import android.graphics.Path
 import android.graphics.Typeface
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
@@ -56,6 +57,32 @@ class Picture(context: Context, icon: Int, private val size: Number, tint: Int =
     private val drawing = context.getDrawable(icon)!!.mutate().apply { setTint(tint) }
     override fun onMeasure(w: Int, h: Int) = setMeasuredDimension(resolveSize(dp(size), w), resolveSize(dp(size), h))
     override fun onDraw(c: Canvas) { val r = dp(size) / 2; drawing.setBounds(width / 2 - r, height / 2 - r, width / 2 + r, height / 2 + r); drawing.draw(c) }
+}
+
+/** How hard a course is, in the signs of American ski runs: green circle, blue square, black diamond and two black diamonds. */
+class SkiSign(private val level: String, private val size: Int) : Drawable() {
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { strokeJoin = Paint.Join.ROUND }; private val edge = size * 0.10f
+    override fun getIntrinsicWidth() = if (level == "Expert") size * 2 else size
+    override fun getIntrinsicHeight() = size
+    override fun draw(c: Canvas) {
+        val r = size / 2f - edge; val y = bounds.exactCenterY(); val x = bounds.exactCenterX()
+        fun both(color: Int, shape: () -> Unit) { paint.style = Paint.Style.FILL; paint.color = color; shape(); paint.style = Paint.Style.STROKE; paint.strokeWidth = edge; paint.color = WHITE; shape() }
+        fun diamond(x: Float) { val p = Path().apply { moveTo(x, y - r); lineTo(x + r * 0.9f, y); lineTo(x, y + r); lineTo(x - r * 0.9f, y); close() }; both(Color.BLACK) { c.drawPath(p, paint) } }
+        when (level) {
+            "Easy" -> both(0xFF29B85C.toInt()) { c.drawCircle(x, y, r * 0.92f, paint) }
+            "Medium" -> both(0xFF2178F5.toInt()) { val h = r * 0.84f; c.drawRoundRect(x - h, y - h, x + h, y + h, edge, edge, paint) }
+            "Hard" -> diamond(x)
+            else -> { diamond(x - size / 2f); diamond(x + size / 2f) }
+        }
+    }
+    override fun setAlpha(a: Int) {}
+    override fun setColorFilter(f: android.graphics.ColorFilter?) {}
+    @Deprecated("Deprecated in Java") override fun getOpacity() = android.graphics.PixelFormat.TRANSLUCENT
+}
+/** Puts the sign for a level before the words, and optionally an icon after them. */
+fun TextView.sign(level: String, size: Number, end: Int = 0) = apply {
+    val s = SkiSign(level, dp(size)).apply { setBounds(0, 0, intrinsicWidth, intrinsicHeight) }
+    setCompoundDrawablesRelative(s, null, if (end == 0) null else context.getDrawable(end)!!.mutate().apply { setTint(currentTextColor); setBounds(0, 0, dp(size), dp(size)) }, null); compoundDrawablePadding = dp(8)
 }
 
 /** Steps down in size until the words fit on one line. */

@@ -9,8 +9,9 @@ final class Game {
     struct HUD: Equatable { var time: Float = 0, fish = 0, speed = 0, progress: Float = 0, count = 3, canPaddle = true, boost: Float = 0, superJump: Float = 0, magnet: Float = 0
         /// For the route map: across and down the course, and the line taken so far.
         var place = SIMD2<Float>.zero, ghost: SIMD2<Float>?, trail: [SIMD2<Float>] = [] }
-    /// How the title screen looks at the demo run. Dragging turns and lifts the view, pinching zooms.
-    struct Orbit { var turn: Float = 2.5, lift: Float = 0.20, zoom: Float = 1, held = false, moved = false, rest: Float = 0, spin: Float = 0 }
+    /// How the title screen looks at the demo run: from behind, down the track, as in a race. Dragging turns and lifts the view and
+    /// pinching zooms; a few seconds after being let go it swings back. `follow` is 1 behind the racer and 0 while looking around.
+    struct Orbit { var turn: Float = 0, lift: Float = 0.2, zoom: Float = 1, follow: Float = 1, held = false, moved = false, rest: Float = 0, spin: Float = 0 }
     /// Where a race is seen from. The camera button steps through them in this order.
     enum View: Int, CaseIterable {
         case behind, high, eyes
@@ -286,13 +287,17 @@ final class Game {
         let wantWide: Float = view == .high && !roofed ? 1 : 0
         wide = cameraReady ? wide + (wantWide - wide) * (1 - exp(-3 * dt)) : wantWide
         if phase == .title {
-            // Drifts round the racer on its own, and picks up again a few seconds after being let go.
-            if !orbit.held {
-                orbit.rest += dt; orbit.turn += (orbit.spin + 0.16 * smoothstep(2, 4, orbit.rest + (orbit.moved ? 0 : 9))) * dt; orbit.spin *= exp(-3.5 * dt)
+            let slope = clamp(s.velocity.y / max(6, s.speed), -0.65, 0.2)
+            if !orbit.held { orbit.rest += dt; orbit.turn += orbit.spin * dt; orbit.spin *= exp(-3.5 * dt); if orbit.rest > 4 { orbit.moved = false } }
+            let ease = cameraReady ? 1 - exp(-(orbit.moved ? 8 : 2.5) * dt) : 1
+            orbit.follow += ((orbit.moved ? 0 : 1) - orbit.follow) * ease
+            if !orbit.moved {
+                orbit.turn += wrapAngle(atan2(-moving.x, -moving.z) - orbit.turn) * ease; orbit.lift += (0.30 - slope * 0.75 - orbit.lift) * ease; orbit.zoom += (1 - orbit.zoom) * ease
             }
-            let a = orbit.turn, e = orbit.lift + (orbit.moved ? 0 : 0.05 * sin(clock * 0.23)), r = 5.2 * orbit.zoom * (1 + 3.2 * smoothstep(0.30, 1.15, e))      // from higher up, from farther back
+            let a = orbit.turn, e = orbit.lift, r = lerp(5.2, 7.2, orbit.follow) * orbit.zoom * (1 + 3.2 * (1 - orbit.follow) * smoothstep(0.30, 1.15, e))      // from higher up, from farther back
             target = s.position + V3(sin(a) * cos(e) * r, 0.75 + sin(e) * r, cos(a) * cos(e) * r)
-            look = s.position + V3(0, 0.42, 0) + V3(sin(a) * sin(e), -cos(e), cos(a) * sin(e)) * (0.09 * r); stiffness = orbit.held ? 22 : 9      // aims below the racer, who sits between the name and the buttons
+            let round = s.position + V3(0, 0.42, 0) + V3(sin(a) * sin(e), -cos(e), cos(a) * sin(e)) * (0.09 * r), ahead = s.position + moving * 7.5 + V3(0, slope * 6.2 - 2.5, 0)
+            look = simd_mix(round, ahead, V3(repeating: orbit.follow)); stiffness = orbit.held ? 22 : 9      // aims low, so the racer sits above the buttons
         } else if racer.state.finished {
             let a = finishClock * 0.35 + 0.5
             target = s.position + V3(sin(a) * 4.6, 1.5, cos(a) * 4.6); look = s.position + V3(0, 0.55, 0); stiffness = 2.5
@@ -316,7 +321,7 @@ final class Game {
             fov += (wantFOV - fov) * (1 - exp(-2.5 * dt))
         }
         // Inside the bobsled run the camera stays under the roof with the racer.
-        if phase != .title, let t = course.tunnelPath(-cameraPos.z), t.covered, abs(s.position.x - t.x) < Tunnel.half + 6, s.position.y < t.floor + Tunnel.headroom, abs(cameraPos.x - t.x) < 7 {
+        if phase != .title || orbit.follow > 0.5, let t = course.tunnelPath(-cameraPos.z), t.covered, abs(s.position.x - t.x) < Tunnel.half + 6, s.position.y < t.floor + Tunnel.headroom, abs(cameraPos.x - t.x) < 7 {
             cameraPos.x = clamp(cameraPos.x, t.x - 3, t.x + 3); cameraPos.y = min(cameraPos.y, t.floor + 4.2)
         }
         cameraPos.y = max(cameraPos.y, course.surface(x: cameraPos.x, z: cameraPos.z).height + (eyes ? 0.5 : 0.75))

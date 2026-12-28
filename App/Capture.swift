@@ -100,6 +100,14 @@ enum Capture {
         d.usage = [.renderTarget]; d.storageMode = .shared
         let target = renderer.device.makeTexture(descriptor: d)!
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent("capture-\(ProcessInfo.processInfo.processIdentifier)"); try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        // Frees renderers whose last frames are still being drawn, as changing course does.
+        if args.contains("--drop") {
+            for _ in 0..<8 {
+                let r = try Renderer(device: renderer.device, course: course), scene = game.frame(1 / 30)
+                for _ in 0..<3 { r.draw(scene, size: CGSize(width: w, height: h), output: { (target, nil) }) }
+            }
+            Thread.sleep(forTimeInterval: 1); print("dropped 8 renderers safely"); return
+        }
         var t: Float = title ? 0 : -3.2, pending = times.sorted(), cpu: [Double] = []
         while let next = pending.first {
             let start = clock.now

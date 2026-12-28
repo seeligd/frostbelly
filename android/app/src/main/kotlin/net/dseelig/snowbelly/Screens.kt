@@ -9,6 +9,7 @@ import android.view.ViewGroup
 import android.view.animation.OvershootInterpolator
 import android.widget.FrameLayout
 import android.widget.GridLayout
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.ScrollView
@@ -36,7 +37,7 @@ class LoadingScreen(host: Host, context: Context) : Screen(host, context) { init
 
 /** Name on the left, clear of any banner at the top, the racer in the clear middle, and everything to tap centred below with Race the biggest. */
 class TitleScreen(host: Host, context: Context, private val safe: Edges) : Screen(host, context) {
-    private val course = context.label("", 16, 600).apply { icon(R.drawable.mountain, 19, end = R.drawable.choose); pad(16, 13); background = shape(INK.alpha(0.55f)).apply { setStroke(dp(1), WHITE.alpha(0.16f)) } }.tap { host.open(Sheet.COURSES) }
+    private val course = context.label("", 16, 600).apply { pad(16, 13); background = shape(INK.alpha(0.55f)).apply { setStroke(dp(1), WHITE.alpha(0.16f)) } }.tap { host.open(Sheet.COURSES) }
     private val busy = ProgressBar(context).apply { indeterminateTintList = android.content.res.ColorStateList.valueOf(WHITE); visibility = GONE }; private val animals = Animal.entries.map { a -> context.label(a.title, 16, 600).apply { pad(16, 10) }.tap { host.choose(a) } }
     private val best = context.label("", 15, 600, shadow = true).icon(R.drawable.trophy, 16); private val style = context.label("", 15, 600, shadow = true); private var shown = ""
     private val hint = context.label("Drag to look around,\npinch to zoom", 15, 600).apply { icon(R.drawable.drag, 18); pad(14, 10); background = shape(INK.alpha(0.5f)) }; private val menus = FrameLayout(context)
@@ -50,7 +51,7 @@ class TitleScreen(host: Host, context: Context, private val safe: Edges) : Scree
     fun looking(now: Boolean) { menus.animate().alpha(if (now) 0.12f else 1f).setDuration(250); if (now) hint.visibility = GONE }
     override fun update(h: Hud) {
         val key = "${h.course} ${h.animal} ${h.best} ${h.loading}"; if (key == shown) return; shown = key; val c = host.courses[h.course]
-        course.text = "${c.name}  ·  ${c.level}"; busy.visibility = if (h.loading) VISIBLE else GONE; best.visibility = if (h.best > 0) VISIBLE else GONE; best.text = raceTime(h.best); style.text = h.animal.style
+        course.text = "${c.name}  ·  ${c.level}"; course.sign(c.level, 19, R.drawable.choose); busy.visibility = if (h.loading) VISIBLE else GONE; best.visibility = if (h.best > 0) VISIBLE else GONE; best.text = raceTime(h.best); style.text = h.animal.style
         animals.forEachIndexed { i, v -> val on = i == h.animal.ordinal; v.isSelected = on; v.setTextColor(if (on) INK else WHITE); v.background = if (on) shape(WHITE) else null }
     }
 }
@@ -113,18 +114,22 @@ class ResultScreen(host: Host, context: Context) : Screen(host, context) {
     }
 }
 
+/** Every course with its sign, easiest first. As wide as its longest entry, so that each stays on one line. */
 class CourseScreen(host: Host, context: Context) : Screen(host, context) {
     init {
-        val grid = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }; val wide = resources.displayMetrics.run { widthPixels / density } > 760; val across = if (wide) 3 else 2
-        host.courses.chunked(across).forEach { line ->
-            grid.addView(LinearLayout(context).apply {
-                line.forEach { c ->
-                    val on = c.id == host.courses[host.hud.course].id
-                    addView(context.column(4, context.label(c.name, 17, 700, if (on) INK else WHITE), context.label(c.level, 14, 500, if (on) INK else GOLD)).apply { gravity = Gravity.CENTER; pad(12, 14); background = shape(if (on) WHITE else INK.alpha(0.5f), dp(18).toFloat()); contentDescription = "${c.name}, ${c.level}" }.tap { host.pick(c) }, LinearLayout.LayoutParams(dp(if (wide) 214 else 200), -1).apply { setMargins(dp(5), dp(5), dp(5), dp(5)) })
-                }
-            })
+        val rows = host.courses.map { c ->
+            val on = c.id == host.courses[host.hud.course].id; val color = if (on) INK else WHITE
+            LinearLayout(context).apply {
+                gravity = Gravity.CENTER_VERTICAL; setPadding(dp(8), dp(12), dp(16), dp(12)); background = shape(if (on) WHITE else WHITE.alpha(0.08f), dp(18).toFloat()); contentDescription = "${c.name}, ${c.level}"; isSelected = on
+                addView(ImageView(context).apply { scaleType = ImageView.ScaleType.CENTER; setImageDrawable(SkiSign(c.level, dp(19))) }, LinearLayout.LayoutParams(dp(40), dp(22)))
+                addView(context.label(c.name, 17, 700, color), LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(8) }); addView(View(context), LinearLayout.LayoutParams(0, 1, 1f))
+                addView(context.label(c.level, 15, 600, color).apply { alpha = 0.75f }, LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(20) })
+            }.tap { host.pick(c) }
         }
-        show(panel(context.label("Choose a course", 28, 900), grid, gap = 14)); tap { host.open(null) }
+        val any = View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED); val widest = rows.maxOf { it.measure(any, any); it.measuredWidth }
+        val across = if (2 * widest + dp(60) <= resources.displayMetrics.widthPixels) 2 else 1
+        val lines = rows.chunked(across).map { line -> LinearLayout(context).apply { line.forEachIndexed { i, v -> addView(v, LinearLayout.LayoutParams(widest, -2).apply { if (i > 0) marginStart = dp(6) }) } } }
+        show(panel(*lines.toTypedArray(), gap = 6).apply { pad(10, 10) }); tap { host.open(null) }
     }
 }
 

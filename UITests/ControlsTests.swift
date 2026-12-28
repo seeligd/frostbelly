@@ -107,9 +107,19 @@ final class ControlsTests: XCTestCase {
     }
 
     func testChoosingACourseLoadsIt() {
-        let app = XCUIApplication(); app.launchArguments = ["-seenTutorial", "YES", "-course", "first-light"]; app.launch()
-        XCTAssertTrue(app.buttons["course"].waitForExistence(timeout: 20)); app.buttons["course"].tap(); shot("menu")
-        app.buttons["Powder Meadow (Easy)"].tap()
+        let app = XCUIApplication(); app.launchArguments = ["-seenTutorial", "YES"]; XCUIDevice.shared.orientation = .landscapeLeft; app.launch()        // `-course` would override the choice
+        XCTAssertTrue(app.buttons["course"].waitForExistence(timeout: 20)); let before = app.buttons["course"].label; app.buttons["course"].tap()
+        let names = ["Powder Meadow (Easy)", "Silver River (Easy)", "First Light (Medium)", "Lantern Lakes (Medium)", "The Long Way Down (Medium)", "Blue Ice Canyon (Hard)", "Split Peak (Hard)", "Lost City (Hard)", "Aurora Plunge (Expert)", "Razorback Ridge (Expert)"]
+        XCTAssertTrue(app.buttons[names[0]].waitForExistence(timeout: 5)); shot("menu")
+        let screen = app.windows.firstMatch.frame, height = app.buttons[names[0]].frame.height
+        for n in names {
+            let b = app.buttons[n]; XCTAssertTrue(b.isHittable, n); XCTAssertTrue(screen.contains(b.frame), "\(n) is off the screen")
+            XCTAssertEqual(b.frame.height, height, accuracy: 1, "\(n) wraps")
+        }
+        let pick = before.contains("Powder Meadow") ? "Silver River" : "Powder Meadow"
+        app.buttons["\(pick) (Easy)"].tap()
+        XCTAssertTrue(app.buttons["course"].waitForExistence(timeout: 10))
+        let chosen = expectation(for: NSPredicate(format: "label CONTAINS %@", pick), evaluatedWith: app.buttons["course"]); wait(for: [chosen], timeout: 15)
         XCTAssertTrue(app.buttons["race"].waitForExistence(timeout: 10))
     }
 }

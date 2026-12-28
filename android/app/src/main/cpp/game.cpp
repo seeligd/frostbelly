@@ -188,11 +188,15 @@ void Game::moveCamera(const RacerState &s, float dt) {
     for (float ahead : {-10.f, 0.f, 12.f}) if (auto t = course.tunnelPath(s.distance() + ahead)) roofed |= t->covered && fabs(s.position.x - t->x) < Tunnel::half + 6 && s.position.y < t->floor + Tunnel::headroom;
     float wantWide = view == View::high && !roofed ? 1 : 0; wide = cameraReady ? wide + (wantWide - wide) * (1 - std::exp(-3 * dt)) : wantWide;
     if (title) {
-        // Drifts round the racer on its own, and picks up again a few seconds after being let go.
-        if (!orbit.held) { orbit.rest += dt; orbit.turn += (orbit.spin + 0.16f * smoothstep(2, 4, orbit.rest + (orbit.moved ? 0 : 9))) * dt; orbit.spin *= std::exp(-3.5f * dt); }
-        float a = orbit.turn, e = orbit.lift + (orbit.moved ? 0 : 0.05f * sin(clock * 0.23f)), r = 5.2f * orbit.zoom * (1 + 3.2f * smoothstep(0.30f, 1.15f, e));
+        // From behind, down the track, as in a race. Swings back there a few seconds after a look around.
+        float slope = clamp(s.velocity.y / max(6.f, s.speed()), -0.65f, 0.2f);
+        if (!orbit.held) { orbit.rest += dt; orbit.turn += orbit.spin * dt; orbit.spin *= std::exp(-3.5f * dt); if (orbit.rest > 4) orbit.moved = false; }
+        float ease = cameraReady ? 1 - std::exp(-(orbit.moved ? 8 : 2.5f) * dt) : 1; orbit.follow += ((orbit.moved ? 0 : 1) - orbit.follow) * ease;
+        if (!orbit.moved) { orbit.turn += wrapAngle(std::atan2(-moving.x, -moving.z) - orbit.turn) * ease; orbit.lift += (0.30f - slope * 0.75f - orbit.lift) * ease; orbit.zoom += (1 - orbit.zoom) * ease; }
+        float a = orbit.turn, e = orbit.lift, r = lerp(5.2f, 7.2f, orbit.follow) * orbit.zoom * (1 + 3.2f * (1 - orbit.follow) * smoothstep(0.30f, 1.15f, e));
         target = s.position + V3{sin(a) * cos(e) * r, 0.75f + sin(e) * r, cos(a) * cos(e) * r};
-        look = s.position + V3{0, 0.42f, 0} + V3{sin(a) * sin(e), -cos(e), cos(a) * sin(e)} * (0.09f * r); stiffness = orbit.held ? 22 : 9;      // aims below the racer, who sits between the name and the buttons
+        V3 round = s.position + V3{0, 0.42f, 0} + V3{sin(a) * sin(e), -cos(e), cos(a) * sin(e)} * (0.09f * r), ahead = s.position + moving * 7.5f + V3{0, slope * 6.2f - 2.5f, 0};
+        look = lerp(round, ahead, orbit.follow); stiffness = orbit.held ? 22 : 9;      // aims low, so the racer sits above the buttons
     } else if (racer->state.finished) {
         float a = finishClock * 0.35f + 0.5f; target = s.position + V3{sin(a) * 4.6f, 1.5f, cos(a) * 4.6f}; look = s.position + V3{0, 0.55f, 0}; stiffness = 2.5f;
     } else if (eyes) {
@@ -210,7 +214,7 @@ void Game::moveCamera(const RacerState &s, float dt) {
         cameraDir = normalize(lerp(cameraDir, normalize(look - cameraPos), 1 - std::exp(-10 * dt))); fov += (want - fov) * (1 - std::exp(-2.5f * dt));
     }
     // Inside the bobsled run the camera stays under the roof with the racer.
-    if (auto t = course.tunnelPath(-cameraPos.z); !title && t && t->covered && fabs(s.position.x - t->x) < Tunnel::half + 6 && s.position.y < t->floor + Tunnel::headroom && fabs(cameraPos.x - t->x) < 7) {
+    if (auto t = course.tunnelPath(-cameraPos.z); (!title || orbit.follow > 0.5f) && t && t->covered && fabs(s.position.x - t->x) < Tunnel::half + 6 && s.position.y < t->floor + Tunnel::headroom && fabs(cameraPos.x - t->x) < 7) {
         cameraPos.x = clamp(cameraPos.x, t->x - 3, t->x + 3); cameraPos.y = min(cameraPos.y, t->floor + 4.2f);
     }
     cameraPos.y = max(cameraPos.y, course.surface(cameraPos.x, cameraPos.z).height + (eyes ? 0.5f : 0.75f)); scene.hidesPlayer = view == View::eyes && !title && (eyes || distance(cameraPos, s.position + V3{0, 0.4f, 0}) < 1.8f); shake = max(0.f, shake - dt * 1.7f);

@@ -560,10 +560,10 @@ final class Renderer {
         for i in 1..<bloom.count { post(bloom[i], pipe.bloomDown, [bloom[i - 1]], params(bloom[i - 1])) }
         for i in stride(from: bloom.count - 1, to: 0, by: -1) { post(bloom[i - 1], pipe.bloomUp, [bloom[i]], params(bloom[i]), load: .load) }
 
-        cb.addCompletedHandler { [weak self] b in
-            guard let self else { return }
-            self.statsLock.lock(); self.latestGPU = Float((b.gpuEndTime - b.gpuStartTime) * 1000); self.statsLock.unlock()
-            self.inFlight.signal()
+        // Signals even when this renderer is gone, as after changing course: freeing a semaphore that is still owed a signal stops the app.
+        cb.addCompletedHandler { [weak self, inFlight] b in
+            if let self { self.statsLock.lock(); self.latestGPU = Float((b.gpuEndTime - b.gpuStartTime) * 1000); self.statsLock.unlock() }
+            inFlight.signal()
         }
         if let (target, drawable) = output() {
             post(target, pipe.composite, [hdr!, bloom[0]], params(hdr!, uvScale))
