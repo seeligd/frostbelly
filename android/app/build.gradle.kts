@@ -14,7 +14,7 @@ android {
         minSdk = 30
         targetSdk = 36
         versionCode = (findProperty("versionCode") as String?)?.toInt() ?: 1
-        versionName = "0.8.1"
+        versionName = "0.8.2"
         ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
         externalNativeBuild { cmake { arguments += "-DANDROID_STL=c++_static" } }
     }
