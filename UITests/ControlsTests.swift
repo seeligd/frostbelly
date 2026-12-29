@@ -77,7 +77,7 @@ final class ControlsTests: XCTestCase {
 
     /// The button steps through all three views and comes back to the first.
     func testCameraButtonChangesTheView() {
-        let app = XCUIApplication(); app.launchArguments = ["--demo", "-course", "lantern-lakes"]; app.launch()
+        let app = XCUIApplication(); app.launchArguments = ["--demo", "-course", "lantern-lakes"]; XCUIDevice.shared.orientation = .landscapeLeft; app.launch()
         let view = app.buttons["view"], pause = app.buttons["pause"]; XCTAssertTrue(view.waitForExistence(timeout: 20)); sleep(7)
         XCTAssertEqual(view.frame.midX, pause.frame.midX, accuracy: 1); XCTAssertGreaterThan(view.frame.minY, pause.frame.maxY)
         let first = view.value as? String; var seen: [String] = []
@@ -98,7 +98,7 @@ final class ControlsTests: XCTestCase {
 
     func testARaceEndsWithResults() {
         let app = XCUIApplication(); app.launchArguments = ["--demo", "-course", "powder-meadow", "-character", "1",
-            "-best.powder-meadow.v2", "40", "-runs.powder-meadow.v2", "(\"40 0\", \"41.5 2\", \"43.25 1\", \"44 0\", \"45 2\", \"46 0\")"]; app.launch()
+            "-best.powder-meadow.v2", "40", "-runs.powder-meadow.v2", "(\"40 0\", \"41.5 2\", \"43.25 1\", \"44 0\", \"45 2\", \"46 0\")"]; XCUIDevice.shared.orientation = .landscapeLeft; app.launch()
         XCTAssertTrue(app.staticTexts["result"].waitForExistence(timeout: 120)); sleep(1); shot("result")
         XCTAssertEqual(app.buttons["again"].frame.midX, app.windows.firstMatch.frame.midX, accuracy: 1)
         XCTAssertTrue(app.staticTexts["gap"].label.hasSuffix("s behind your best"), app.staticTexts["gap"].label)
