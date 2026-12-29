@@ -103,12 +103,14 @@ final class Game {
     func quit() { reset(); phase = .title }
     func returnToRun() { racer.respawn(); lastTrail = nil; resume() }
 
+    @ObservationIgnored private var paddleFeel = PaddleFeel()
+
     private func reset() {
         racer = Racer(course: course, handling: character.handling); previous = racer.state
         recording = GhostRun(character: character.rawValue); runClock = 0; puppet = Puppet(); ghostPuppet = Puppet()
         accumulator = 0; result = nil; message = nil; finishClock = 0; route = 0
         scene.resetTrail = true; lastTrail = nil; cameraReady = false
-        hud = HUD(); shake = 0
+        hud = HUD(); shake = 0; paddleFeel = PaddleFeel()
     }
 
     // MARK: Per-frame update
@@ -130,8 +132,11 @@ final class Game {
 
         if phase != .countdown, phase != .tutorial {
             accumulator += dt
-            var control = script.map { $0(racer.state) } ?? (phase == .title || forceAutopilot
+            let steered = script == nil && phase != .title && !forceAutopilot
+            var control = script.map { $0(racer.state) } ?? (!steered
                 ? pilot.input(for: racer.state, on: course, collected: racer.collected) : input.poll(airborne: racer.state.airborne))
+            // A finger already down at the start feels it as the race begins.
+            if let cue = paddleFeel.update(held: steered && control.paddle && phase == .racing && !racer.state.finished, speed: racer.state.speed, airborne: racer.state.airborne) { input.haptic(cue) }
             while accumulator >= Racer.dt {
                 previous = racer.state
                 racer.step(control)
@@ -365,7 +370,7 @@ final class Game {
         if place.y - (trail.last?.y ?? -.infinity) > 5 { trail.append(place) }
         if trail.count > 40 { trail.removeFirst(trail.count - 40) }        // the map only shows the last 100 m or so
         let new = HUD(time: s.elapsed, fish: s.fishCount, speed: Int(s.speed * 3.6), progress: clamp(s.distance / course.length, 0, 1), count: hud.count,
-                      canPaddle: !s.airborne && s.speed < Racer.paddleLimit * 0.92,
+                      canPaddle: !s.airborne && s.speed < PaddleFeel.enough,
                       boost: (s.boost * 5).rounded() / 5, superJump: (s.superJump * 5).rounded() / 5, magnet: (s.magnet * 5).rounded() / 5,
                       place: place, ghost: ghostPlace, trail: trail)
         if new != hud { hud = new }

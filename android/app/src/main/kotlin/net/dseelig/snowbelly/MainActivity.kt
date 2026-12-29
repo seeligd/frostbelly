@@ -78,7 +78,7 @@ class MainActivity : Activity(), Host, SurfaceHolder.Callback, Choreographer.Fra
 
     // MARK: Screens
 
-    override fun doFrame(t: Long) { if (!front) return; Choreographer.getInstance().postFrameCallback(this); if (frames++ % 30 == 0) pace(); hud.refresh(); controls.buzz(hud.buzz); update() }
+    override fun doFrame(t: Long) { if (!front) return; Choreographer.getInstance().postFrameCallback(this); if (frames++ % 30 == 0) pace(); hud.refresh(); if (hud.paddleCue > 0 && hud.buzz <= 0.6f) controls.paddled(hud.paddleCue == 2) else controls.buzz(hud.buzz); update() }
     private fun update() {
         val phase = hud.phase; val calm = phase == Phase.TITLE || phase == Phase.PAUSED; if (!calm) sheet = null
         val want: Any = if (sheet != null) sheet!! else when (phase) { null -> "loading"; Phase.COUNTDOWN, Phase.RACING -> "race"; else -> phase }

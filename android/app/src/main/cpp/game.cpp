@@ -74,7 +74,7 @@ void Game::quit() { reset(); phase = Phase::title; }
 void Game::returnToRun() { racer->respawn(); lastTrail.reset(); resume(); }
 void Game::reset() {
     racer.emplace(course, handlingOf(Who(character))); previous = racer->state; recording = GhostRun(character); runClock = 0; puppet = {}; ghostPuppet = {};
-    accumulator = 0; result = {}; message.clear(); finishClock = 0; route = 0; scene.resetTrail = true; lastTrail.reset(); cameraReady = false; hud = {}; shake = 0;
+    accumulator = 0; result = {}; message.clear(); finishClock = 0; route = 0; scene.resetTrail = true; lastTrail.reset(); cameraReady = false; hud = {}; shake = 0; paddleFeel = {}; paddleCue = 0;
 }
 
 const SceneFrame &Game::frame(float raw) {
@@ -90,6 +90,8 @@ const SceneFrame &Game::frame(float raw) {
     if (phase != Phase::countdown && phase != Phase::tutorial) {
         accumulator += dt; Autopilot pilot;
         Input control = phase == Phase::title || autopilot ? pilot.input(racer->state, course, racer->collected) : controls.poll(racer->state.airborne, dt);
+        // A finger already down at the start feels it as the race begins.
+        bool held = phase == Phase::racing && !autopilot && control.paddle && !racer->state.finished; if (int cue = paddleFeel.update(held, racer->state.speed(), racer->state.airborne)) paddleCue = cue;
         while (accumulator >= Racer::dt) {
             previous = racer->state; racer->step(control); if (phase == Phase::racing) { recording.record(racer->state); runClock += Racer::dt; }
             accumulator -= Racer::dt; control.flick = Flick::none;
@@ -232,7 +234,7 @@ void Game::updateHUD(const RacerState &s, float dt) {
     hudClock += dt; if (hudClock <= 1.f / 15 || phase == Phase::title) return; hudClock = 0;        // text does not need 120 updates a second
     V2 place{s.position.x, s.distance()}; auto &trail = hud.trail; while (!trail.empty() && trail.back().y > place.y) trail.pop_back();     // put back on the run after a fall
     if (trail.empty() || place.y - trail.back().y > 5) trail.push_back(place); if (trail.size() > 40) trail.erase(trail.begin(), trail.end() - 40);
-    hud.time = s.elapsed; hud.fish = s.fishCount; hud.speed = int(s.speed() * 3.6f); hud.progress = clamp(s.distance() / course.length(), 0, 1); hud.canPaddle = !s.airborne && s.speed() < Racer::paddleLimit * 0.92f;
+    hud.time = s.elapsed; hud.fish = s.fishCount; hud.speed = int(s.speed() * 3.6f); hud.progress = clamp(s.distance() / course.length(), 0, 1); hud.canPaddle = !s.airborne && s.speed() < PaddleFeel::enough;
     hud.boost = s.boost; hud.superJump = s.superJump; hud.magnet = s.magnet; hud.place = place; hud.ghost = ghostPlace;
     // Name a side route once clearly on it, without talking over a trick or pickup.
     auto lane = course.nearestLane(s.position.x, s.distance()); auto main = course.lane(0, s.distance());

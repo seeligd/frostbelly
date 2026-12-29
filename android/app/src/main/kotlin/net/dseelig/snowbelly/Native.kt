@@ -40,7 +40,7 @@ class Hud {
     val phase get() = Phase.entries.getOrNull(raw[0].toInt())
     val time get() = raw[1]; val fish get() = raw[2].toInt(); val speed get() = raw[3].toInt(); val count get() = raw[4].toInt(); val canPaddle get() = raw[5] > 0
     val boost get() = raw[6]; val superJump get() = raw[7]; val magnet get() = raw[8]; val x get() = raw[9]; val d get() = raw[10]
-    val hasGhost get() = raw[11] > 0; val ghostX get() = raw[12]; val ghostD get() = raw[13]; val message get() = raw[14].toInt(); val buzz get() = raw[15]
+    val hasGhost get() = raw[11] > 0; val ghostX get() = raw[12]; val ghostD get() = raw[13]; val message get() = raw[14].toInt(); val buzz get() = raw[15]; val paddleCue get() = raw[26].toInt()
     val loading get() = raw[16] > 0; val progress get() = raw[17]; val best get() = raw[18]; val totalFish get() = raw[19].toInt(); val scale get() = raw[20]; val gpu get() = raw[21]; val fps get() = raw[22]
     val course get() = raw[23].toInt(); val animal get() = Animal.entries[raw[24].toInt()]; val world get() = raw[25].toInt()
     val trail get() = raw[32].toInt()

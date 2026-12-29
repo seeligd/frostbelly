@@ -35,7 +35,7 @@ public:
     struct HUD { float time = 0; int fish = 0, speed = 0; float progress = 0; int count = 3; bool canPaddle = true; float boost = 0, superJump = 0, magnet = 0; V2 place; std::optional<V2> ghost; std::vector<V2> trail; };
     struct Result { float time = 0; int fish = 0, tricks = 0; float best = -1; bool isBest = false; std::vector<Row> board; };
 
-    const Course &course; Phase phase = Phase::title; HUD hud; Result result; std::string message; int messages = 0, character = 0; float haptic = 0; bool autopilot = false; View view = View::behind;
+    const Course &course; Phase phase = Phase::title; HUD hud; Result result; std::string message; int messages = 0, character = 0; float haptic = 0; PaddleFeel paddleFeel; int paddleCue = 0; bool autopilot = false; View view = View::behind;
     float best = -1;
 
     Game(const Course &, const std::vector<Rig> &, Controls &, Audio &, Store &, int character);

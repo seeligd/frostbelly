@@ -2,6 +2,7 @@ import Foundation
 import GameController
 import SnowCore
 #if os(iOS)
+@preconcurrency import CoreHaptics
 import CoreMotion
 import UIKit
 #endif
@@ -27,7 +28,8 @@ final class InputController {
     #if os(iOS)
     private let motion = CMMotionManager()
     private var neutral: Float = 0
-    private let light = UIImpactFeedbackGenerator(style: .light), heavy = UIImpactFeedbackGenerator(style: .heavy)
+    private let light = UIImpactFeedbackGenerator(style: .light), heavy = UIImpactFeedbackGenerator(style: .heavy), firm = UIImpactFeedbackGenerator(style: .rigid)
+    private var pulses: CHHapticEngine?
     #endif
 
     init() {
@@ -56,6 +58,23 @@ final class InputController {
     func haptic(_ strength: Float) {
         #if os(iOS)
         (strength > 0.6 ? heavy : light).impactOccurred(intensity: CGFloat(clamp(strength, 0.1, 1)))
+        #endif
+    }
+
+    /// A firm click as paddling takes hold; three pulses, each softer, when it is no longer needed.
+    func haptic(_ cue: PaddleFeel.Cue) {
+        #if os(iOS)
+        if cue == .start { firm.impactOccurred(intensity: 0.8); return }
+        guard CHHapticEngine.capabilitiesForHardware().supportsHaptics else { return }
+        if pulses == nil { pulses = try? CHHapticEngine(); pulses?.playsHapticsOnly = true; pulses?.isAutoShutdownEnabled = true }
+        guard let engine = pulses else { return }
+        engine.start { error in
+            guard error == nil else { return }
+            let taps = [(0.0, 0.85, 0.6), (0.10, 0.50, 0.4), (0.20, 0.25, 0.2)].map { time, strength, sharp in
+                CHHapticEvent(eventType: .hapticTransient, parameters: [.init(parameterID: .hapticIntensity, value: Float(strength)), .init(parameterID: .hapticSharpness, value: Float(sharp))], relativeTime: time)
+            }
+            if let pattern = try? CHHapticPattern(events: taps, parameters: []), let player = try? engine.makePlayer(with: pattern) { try? player.start(atTime: CHHapticTimeImmediate) }
+        }
         #endif
     }
 

@@ -19,7 +19,7 @@ class Engine {
     struct Loaded { std::unique_ptr<Course> course; std::unique_ptr<World> world; };
     AAssetManager *assets; std::string folder; std::vector<CourseSpec> specs; std::unique_ptr<Gpu> gpu; std::unique_ptr<Renderer> renderer; Loaded now; std::unique_ptr<Game> game; Audio audio; Controls controls; Store store;
     std::mutex lock; std::condition_variable wake, finished; std::deque<std::function<void()>> jobs; uint64_t posted = 0, done = 0; bool active = false, loading = false, autopilot = false; float skip = 0; int who = 0; View view = View::behind; std::string wanted; float period = 1.f / 60, owed = 0, fps = 0;
-    std::mutex shown; std::vector<float> hud = {-1}, outline, result; std::string message; int messages = 0, worlds = 0; float haptic = 0;
+    std::mutex shown; std::vector<float> hud = {-1}, outline, result; std::string message; int messages = 0, worlds = 0, paddleCue = 0; float haptic = 0;
 
     void loop() {
         pthread_setname_np(pthread_self(), "Game"); setpriority(PRIO_PROCESS, 0, -8); auto t = Clock::now(); gpu = std::make_unique<Gpu>(folder + "/.."); renderer = std::make_unique<Renderer>(*gpu, assets); gpu->saveCache(); note("Graphics ready in %.2f s", since(t));
@@ -44,7 +44,7 @@ class Engine {
         hud = {float(g.phase), h.time, float(h.fish), float(h.speed), float(h.count), h.canPaddle ? 1.f : 0.f, h.boost, h.superJump, h.magnet, h.place.x, h.place.y, h.ghost ? 1.f : 0.f, h.ghost ? h.ghost->x : 0, h.ghost ? h.ghost->y : 0,
                0, 0, loading ? 1.f : 0.f, h.progress, g.best, float(now.course->fish.size()), renderer->scale, renderer->gpuTime, fps, float(index(now.course->spec.id)), float(g.character), float(worlds)};
         hud.resize(32); hud.push_back(float(h.trail.size())); for (auto &p : h.trail) { hud.push_back(p.x); hud.push_back(p.y); }
-        if (g.messages != messages || message != g.message) { messages = g.messages; message = g.message; } haptic = std::max(haptic, g.haptic); g.haptic = 0;
+        if (g.messages != messages || message != g.message) { messages = g.messages; message = g.message; } haptic = std::max(haptic, g.haptic); g.haptic = 0; if (g.paddleCue) { paddleCue = g.paddleCue; g.paddleCue = 0; }
         if (g.phase == Phase::finished) { auto &r = g.result; result = {r.time, float(r.fish), float(r.tricks), r.best, r.isBest ? 1.f : 0.f}; for (auto &row : r.board) for (float v : {float(row.rank), row.run.time, float(row.run.racer), row.isThis ? 1.f : 0.f}) result.push_back(v); }
     }
     int index(const std::string &id) const { for (size_t i = 0; i < specs.size(); i++) if (specs[i].id == id) return int(i); return 0; }
@@ -89,7 +89,7 @@ public:
     }
     void control(int held, float steer, float tilt, float stick, float sensitivity, bool tilting) { post([=, this] { controls.held = held; controls.steer = steer; controls.tilt = tilt; controls.stick = stick; controls.sensitivity = sensitivity; controls.tilting = tilting; }); }
     /// Copies the latest display values. 14 is the message number and 15 a buzz to play.
-    void poll(JNIEnv *e, jfloatArray out) { std::lock_guard l(shown); if (hud.size() > 15) { hud[14] = message.empty() ? 0 : float(messages); hud[15] = haptic; haptic = 0; } e->SetFloatArrayRegion(out, 0, jsize(std::min<size_t>(hud.size(), size_t(e->GetArrayLength(out)))), hud.data()); }
+    void poll(JNIEnv *e, jfloatArray out) { std::lock_guard l(shown); if (hud.size() > 15) { hud[14] = message.empty() ? 0 : float(messages); hud[15] = haptic; haptic = 0; } if (hud.size() > 26) { hud[26] = float(paddleCue); paddleCue = 0; } e->SetFloatArrayRegion(out, 0, jsize(std::min<size_t>(hud.size(), size_t(e->GetArrayLength(out)))), hud.data()); }
     std::string text() { std::lock_guard l(shown); return message; }
     std::vector<float> copy(bool map) { std::lock_guard l(shown); return map ? outline : result; }
 };

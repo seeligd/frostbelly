@@ -56,6 +56,16 @@ class Controls(private val context: Context, private val settings: Settings) : S
         })
     }
 
+    /** A firm click as paddling takes hold; three pulses, each softer, when it is no longer needed. */
+    fun paddled(done: Boolean) {
+        if (!done) { buzz(0.7f); return }; if (!vibrator.hasVibrator()) return
+        vibrator.vibrate(when {
+            vibrator.areAllPrimitivesSupported(VibrationEffect.Composition.PRIMITIVE_CLICK) -> VibrationEffect.startComposition().addPrimitive(VibrationEffect.Composition.PRIMITIVE_CLICK, 0.8f).addPrimitive(VibrationEffect.Composition.PRIMITIVE_CLICK, 0.45f, 85).addPrimitive(VibrationEffect.Composition.PRIMITIVE_CLICK, 0.2f, 85).compose()
+            vibrator.hasAmplitudeControl() -> VibrationEffect.createWaveform(longArrayOf(0, 22, 80, 20, 80, 18), intArrayOf(0, 210, 0, 120, 0, 55), -1)
+            else -> VibrationEffect.createPredefined(VibrationEffect.EFFECT_DOUBLE_CLICK)
+        })
+    }
+
     /** True when the key means something in a race. */
     fun key(e: KeyEvent): Boolean {
         val bit = when (e.keyCode) {

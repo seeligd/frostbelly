@@ -9,6 +9,16 @@ Handling handlingOf(Who);
 /// A flick: up jumps when on the snow; in the air each direction is a trick. `signature` is each character's own move.
 enum class Flick : int8_t { none = -1, up, down, left, right, signature };
 
+/// When a held paddle button should be felt; see PaddleFeel.swift.
+struct PaddleFeel {
+    enum Cue { none, start, done }; bool working = false, spent = false;
+    static constexpr float enough = 12 * 0.92f, again = 12 * 0.7f;
+    Cue update(bool held, float speed, bool airborne) {
+        if (!held) { working = spent = false; return none; }
+        if (working) { if (speed < enough) return none; working = false; spent = true; return done; }
+        if (airborne || speed >= (spent ? again : enough)) return none; working = true; return start;
+    }
+};
 struct Input { float steer = 0; bool brake = false, paddle = false, jump = false; Flick flick = Flick::none; };
 
 struct Event {
