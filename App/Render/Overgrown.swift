@@ -365,11 +365,18 @@ enum Overgrown {
     static func ramps(_ course: Course, wood: V3 = V3(0.40, 0.27, 0.15)) -> MeshData {
         var m = MeshData()
         for k in course.kickers {
-            let n = Int(k.length / 0.42), across = max(2, Int(k.width / 1.5)), lane = course.lane(k.lane, k.d)!.x + k.u
+            let n = Int(k.length / 0.42), lane = course.lane(k.lane, k.d)!.x + k.u
+            // Bends as often as the ground does, so no board cuts through the rounded shoulders.
+            func board(_ x0: Float, _ x1: Float, _ d0: Float, _ d1: Float, lift: Float, _ c: V4) {
+                let across = max(2, Int(((x1 - x0) / 0.5).rounded(.up)))
+                func p(_ j: Int, _ d: Float) -> V3 { let x = lerp(x0, x1, Float(j) / Float(across)); return V3(x, course.surface(x: x, z: -d).height + lift, -d) }
+                for j in 0..<across { let a = p(j, d0), b = p(j + 1, d0); quad(&m, [a, b, p(j + 1, d1), p(j, d1)], course.surface(x: (a.x + b.x) / 2, z: -(d0 + d1) / 2).normal, c) }
+            }
             for i in 0..<n {
-                let d0 = k.d - 0.25 - k.length * Float(i) / Float(n), d1 = d0 - k.length / Float(n) * 0.90, lip = i < 2, v = 0.65 + 0.6 * h(i, Int(k.d), 6), c = lip ? V4(0.95, 0.36, 0.05, 0) : V4(wood * v, 0.25), jog = (h(i, Int(k.d), 7) - 0.5) * 0.5
-                func p(_ j: Int, _ d: Float) -> V3 { let x = lane + jog + (Float(j) / Float(across) - 0.5) * k.width; return V3(x, course.surface(x: x, z: -d).height + 0.05, -d) }
-                for j in 0..<across { quad(&m, [p(j, d0), p(j + 1, d0), p(j + 1, d1), p(j, d1)], course.surface(x: p(j, d0).x, z: -d0).normal, c) }
+                let d0 = k.d - 0.25 - k.length * Float(i) / Float(n), step = k.length / Float(n), lip = i < 2, v = 0.65 + 0.6 * h(i, Int(k.d), 6), jog = (h(i, Int(k.d), 7) - 0.5) * 0.5
+                board(lane + jog - k.width / 2, lane + jog + k.width / 2, d0, d0 - step * 0.90, lift: 0.075, lip ? V4(0.95, 0.36, 0.05, 0) : V4(wood * v, 0.25))
+                // Dark timber underneath, so the ground doesn't show between the boards.
+                board(lane - k.width / 2 + 0.3, lane + k.width / 2 - 0.3, d0, d0 - step, lift: 0.04, V4(wood * 0.22, 0))
             }
         }
         return m
