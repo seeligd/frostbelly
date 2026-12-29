@@ -127,6 +127,27 @@ std::optional<Surface> Course::roof(float x, float z) const {
     auto next = tunnelPath(-z + 1); if (!next) return {};
     float dx = x - t->x, up = Tunnel::shell(dx); return Surface{t->floor + up, normalize(V3{0.795f * dx / (up - 2.5f), 1, next->floor - t->floor}), true};
 }
+std::optional<Course::Wall> Course::tubeWall(V3 p) const {
+    auto t = tunnelPath(-p.z); if (!t || !t->covered) return {};
+    auto next = tunnelPath(-p.z + 1); if (!next) return {};
+    float dx = p.x - t->x, up = p.y - t->floor, bend = next->x - t->x, drop = next->floor - t->floor;
+    // The floor. Past its edge it carries on as straight as it was there.
+    float reach = clamp(dx, -4.2f, 4.2f); Surface s = surface(t->x + reach, p.z); float slope = -s.normal.x / s.normal.y, tilt = std::sqrt(1 + slope * slope);
+    float low = (s.height + slope * (dx - reach) - p.y) / tilt; V2 lowOut{slope / tilt, -1 / tilt};
+    // The shell, an ellipse just inside the one that is drawn.
+    V2 q{dx / 4.75f, (up - 2.5f) / 4.2f}; float r = std::max(0.25f, ::length(q.x, q.y)); V2 g{q.x / 4.75f / r, q.y / 4.2f / r}; float steep = std::max(0.05f, ::length(g.x, g.y));
+    float high = (r - 1) / steep; V2 highOut{g.x / steep, g.y / steep};
+    float k = 1.2f, h = clamp(0.5f + 0.5f * (high - low) / k, 0, 1), depth = lerp(low, high, h) + k * h * (1 - h); V2 out{lowOut.x + (highOut.x - lowOut.x) * h, lowOut.y + (highOut.y - lowOut.y) * h};
+    V3 n{out.x, out.y, out.x * bend + out.y * drop}; float len = std::max(0.001f, ::length(n));
+    return Wall{depth / len, -n / len, normalize(V3{bend, drop, -1})};
+}
+V3 Course::facing(float heading, V3 up, V3 at, bool tubed) const {
+    if (tubed) if (auto w = tubeWall(at)) {
+        V3 along = normalize(w->axis - up * dot(w->axis, up)), right = cross(along, up); float turn = heading - std::atan2(w->axis.x, -w->axis.z);
+        return along * std::cos(turn) + right * std::sin(turn);
+    }
+    V3 flat{std::sin(heading), 0, -std::cos(heading)}; return normalize(flat - up * dot(flat, up));
+}
 std::optional<bool> Course::inTube(V3 p) const {
     auto t = tunnelPath(-p.z); if (!t || !t->covered) return {};
     float dx = p.x - t->x; return fabs(dx) <= Tunnel::half + 0.3f && p.y - t->floor < Tunnel::shell(dx) - 0.5f;
@@ -236,7 +257,7 @@ float Course::rawHeight(float x, float d, bool withPits) const {
         float edge = 1 - smoothstep(k.width * 0.5f, k.width * 0.5f + 1.6f, fabs(x - l->x - k.u)), ramp = clamp((d - k.d + k.length) / k.length, 0, 1), face = 1 - smoothstep(k.d, k.d + 1.6f, d);
         h += k.height * ramp * ramp * face * edge;
     }
-    if (auto p = tunnelPath(d)) { float dx = fabs(x - p->x); h = lerp(h, p->floor + 0.10f * dx * dx, (1 - smoothstep(Tunnel::half + 0.2f, Tunnel::half + 2, dx)) * p->open); }
+    if (auto p = tunnelPath(d)) { float dx = fabs(x - p->x); h = lerp(h, p->floor + 0.10f * dx * dx, (1 - smoothstep(Tunnel::half + 0.2f, Tunnel::half + (p->onRun ? 1.3f : 2), dx)) * p->open); }
     if (withPits) h -= 15 * pitMask(x, d);
     return h;
 }

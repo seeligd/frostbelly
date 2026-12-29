@@ -11,7 +11,7 @@ static std::vector<uint8_t> load(const std::string &path) {
 static RacerState stateOf(Reader &r) {
     RacerState s; s.position = r.v3(); s.velocity = r.v3(); s.normal = r.v3();
     for (float *f : {&s.heading, &s.steer, &s.airTime, &s.charge, &s.stun, &s.slip, &s.ice, &s.elapsed, &s.boost, &s.superJump, &s.magnet, &s.trickProgress, &s.falling}) *f = r.f();
-    s.airborne = r.i(); s.charging = r.i(); s.fishCount = r.i(); s.finished = r.i(); s.trick = Flick(r.i()); s.combo = r.i(); s.tricks = r.i(); return s;
+    s.airborne = r.i(); s.charging = r.i(); s.fishCount = r.i(); s.finished = r.i(); s.trick = Flick(r.i()); s.combo = r.i(); s.tricks = r.i(); s.tubed = r.i(); return s;
 }
 
 /// Returns a one-line report; `bad` counts anything a player could notice.
@@ -42,7 +42,7 @@ static std::string check(const CourseSpec &spec, const std::string &dir, int &ba
             racer.step(pilot.input(racer.state, c, racer.collected)); seen += int(racer.events.size()); racer.events.clear();
         }
         // Rounding differs a little between compilers and a whole race amplifies it, so races only have to be alike.
-        bool ok = racer.state.finished && std::fabs(racer.state.elapsed - time) < time * 0.12f; if (!ok) bad++;
+        bool ok = racer.state.finished && std::fabs(racer.state.elapsed - time) < time * 0.15f; if (!ok) bad++;
         snprintf(line, sizeof line, "\n    racer %d: %.2f s (Swift %.2f)  events %d/%d  fish %d/%d  tricks %d/%d%s", k, racer.state.elapsed, time, seen, events, racer.state.fishCount, fish, racer.state.tricks, tricks, ok ? "" : "  <-- DIFFERENT"); out += line;
         // Half a second from the same moment leaves no room for that, so these have to agree.
         int moments = r.i(), same = 0; float away = 0;

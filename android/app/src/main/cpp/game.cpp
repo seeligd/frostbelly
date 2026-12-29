@@ -162,10 +162,10 @@ void Game::placeGhost(const RacerState &s, float dt) {
 }
 
 void Game::effects(const RacerState &s, float dt) {
-    auto &r = particles.random; scene.stamps.clear(); float slide = fabs(s.slip); V3 fwd = RacerState::direction(s.heading), side{cos(s.heading), 0, sin(s.heading)};
+    auto &r = particles.random; scene.stamps.clear(); float slide = fabs(s.slip); V3 fwd = RacerState::direction(s.heading), up = s.tubed && !s.airborne ? s.normal : V3{0, 1, 0}; bool onWall = up.y < 0.7f; V3 side = onWall ? normalize(cross(V3{0, 0, -1}, up)) : V3{cos(s.heading), 0, sin(s.heading)};
     Surface under = course.ground(s.position.x, s.position.z, s.position.y); float gap = s.position.y - under.height;
     if (s.falling == 0 && (!s.airborne || gap < 0.09f)) {
-        if (under.deck) lastTrail.reset();
+        if (under.deck || onWall) lastTrail.reset();
         else {
             float step = lastTrail ? distance(*lastTrail, s.position) : 0;
             if (lastTrail && step < 4 && step > 0.0005f) { float deep = lerp(0.105f, 0.018f, s.ice), w = 0.27f + min(0.22f, slide * 0.03f); scene.stamps.push_back({{lastTrail->x, lastTrail->z, s.position.x, s.position.z}, {w, deep, deep * 0.55f, 0}}); }
@@ -174,20 +174,23 @@ void Game::effects(const RacerState &s, float dt) {
         float edge = fabs(s.steer) * smoothstep(6, 20, s.speed()), amount = (min(slide, 9.f) * 0.14f + edge * 0.75f + (s.braking ? 0.7f : 0.05f)) * min(1.f, s.speed() / 11) * lerp(1, 0.3f, s.ice);
         float n = amount * 340 * dt + r(0, 1), dir = s.steer > 0 ? -1 : 1;      // snow flies to the outside of the turn
         for (; n > 1; n -= 1) {
-            float away = r(0.6f, 3.6f) * (0.4f + slide * 0.16f + edge * 0.35f), up = r(0.9f, 4.4f) * (0.5f + slide * 0.09f + edge * 0.35f), off = r(0.1f, 0.38f), back = r(-0.3f, 0.5f), keep = r(0.4f, 0.75f), size = r(0.04f, 0.23f), life = r(0.4f, 1.05f);
-            particles.emit(s.position + side * (dir * off) - fwd * back + V3{0, 0.05f, 0}, s.velocity * keep + side * (dir * away) + V3{0, up, 0}, size, life, {1, 1, 1, r(0.25f, 0.75f)});
+            float away = r(0.6f, 3.6f) * (0.4f + slide * 0.16f + edge * 0.35f), lift = r(0.9f, 4.4f) * (0.5f + slide * 0.09f + edge * 0.35f), off = r(0.1f, 0.38f), back = r(-0.3f, 0.5f), keep = r(0.4f, 0.75f), size = r(0.04f, 0.23f), life = r(0.4f, 1.05f);
+            particles.emit(s.position + side * (dir * off) - fwd * back + up * 0.05f, s.velocity * keep + side * (dir * away) + up * lift, size, life, {1, 1, 1, r(0.25f, 0.75f)});
         }
     } else lastTrail.reset();
     if (s.boost > 0) for (float k : {-1.f, 1.f}) {      // a warm slipstream
-        float x = r(-0.4f, 0.4f), y = r(-0.1f, 0.6f); particles.emit(s.position + side * (k * 0.34f) - fwd * 0.6f + V3{0, 0.35f, 0}, s.velocity * 0.25f + V3{x, y, 0}, r(0.05f, 0.10f), 0.35f, {4.5f, 1.9f, 0.4f, 0.8f});
+        float x = r(-0.4f, 0.4f), y = r(-0.1f, 0.6f); particles.emit(s.position + cross(normalize(s.velocity + V3{0, 0, -0.01f}), up) * (k * 0.34f) - fwd * 0.6f + up * 0.35f, s.velocity * 0.25f + V3{x, y, 0}, r(0.05f, 0.10f), 0.35f, {4.5f, 1.9f, 0.4f, 0.8f});
     }
     particles.update(dt, scene.particles);
 }
 
 void Game::moveCamera(const RacerState &s, float dt) {
-    V3 target, look, facing = RacerState::direction(s.heading), moving = s.speed() > 2 ? normalize(V3{s.velocity.x, 0, s.velocity.z} + facing * 2) : facing; float stiffness = 7; bool title = phase == Phase::title, eyes = view == View::eyes && !title && !racer->state.finished, roofed = false;
+    V3 target, look, facing = RacerState::direction(s.heading), moving = s.speed() > 2 ? normalize(V3{s.velocity.x, 0, s.velocity.z} + facing * (s.tubed && s.normal.y < 0.7f ? 0 : 2)) : facing, above = s.tubed && !s.airborne ? s.normal : V3{0, 1, 0};
+    // In a tube the camera tips a little with the racer. A sine, so that it never jumps on the way round.
+    roll += ((s.tubed && !s.airborne ? s.normal.x * 0.30f : 0) - roll) * (1 - std::exp(-5 * dt));
+    float stiffness = 7; bool title = phase == Phase::title, eyes = view == View::eyes && !title && !racer->state.finished, roofed = false;
     // Under a roof the high view comes down behind the racer.
-    tubed = course.inTube(s.position).value_or(tubed);
+    if (course.inTube(s.position)) tubed = s.tubed;
     for (float ahead : {-10.f, 0.f, 12.f}) if (ahead > 0 || tubed) if (auto t = course.tunnelPath(s.distance() + ahead)) roofed |= t->covered && fabs(s.position.x - t->x) < Tunnel::half + 6 && s.position.y < t->floor + Tunnel::headroom;
     float wantWide = view == View::high && !roofed ? 1 : 0; wide = cameraReady ? wide + (wantWide - wide) * (1 - std::exp(-3 * dt)) : wantWide;
     if (title) {
@@ -203,10 +206,10 @@ void Game::moveCamera(const RacerState &s, float dt) {
     } else if (racer->state.finished) {
         float a = finishClock * 0.35f + 0.5f; target = s.position + V3{sin(a) * 4.6f, 1.5f, cos(a) * 4.6f}; look = s.position + V3{0, 0.55f, 0}; stiffness = 2.5f;
     } else if (eyes) {
-        float slope = clamp(s.velocity.y / max(6.f, s.speed()), -0.65f, 0.35f); target = s.position + moving * 0.35f + V3{0, 0.80f, 0}; look = target + moving * 10 + V3{0, slope * 8.5f - 0.6f, 0}; stiffness = 30;
+        float slope = clamp(s.velocity.y / max(6.f, s.speed()), -0.65f, 0.35f); target = s.position + moving * 0.35f + above * 0.80f; look = target + moving * 10 + V3{0, slope * 8.5f - 0.6f, 0}; stiffness = 30;
     } else {
         float back = lerp(3.9f, 7.6f, wide) + lerp(1.2f, 2, wide) * smoothstep(8, 32, s.speed()), slope = clamp(s.velocity.y / max(6.f, s.speed()), -0.65f, 0.2f);
-        target = s.position - moving * back + V3{0, lerp(1.85f, 4.2f, wide) - slope * back * 0.80f, 0}; look = s.position + moving * 7.5f + V3{0, 0.65f + slope * 6.2f, 0};
+        target = s.position - moving * back + above * lerp(1.85f, 4.2f, wide) - V3{0, slope * back * 0.80f, 0}; look = s.position + moving * 7.5f + above * 0.65f + V3{0, slope * 6.2f, 0};
     }
     float want = title ? 0.86f : (eyes ? 1.08f : 0.98f) + 0.30f * smoothstep(8, 34, s.speed());
     if (!cameraReady) { cameraPos = target; cameraDir = normalize(look - target); fov = want; cameraReady = true; }
@@ -226,7 +229,7 @@ void Game::moveCamera(const RacerState &s, float dt) {
     }
     cameraPos.y = max(cameraPos.y, course.surface(cameraPos.x, cameraPos.z).height + (eyes ? 0.5f : 0.75f)); scene.hidesPlayer = view == View::eyes && !title && (eyes || distance(cameraPos, s.position + V3{0, 0.4f, 0}) < 1.8f); shake = max(0.f, shake - dt * 1.7f);
     scene.camera = cameraPos + V3{sin(clock * 71), sin(clock * 83 + 1), sin(clock * 67 + 2)} * (shake * shake * 0.35f);
-    scene.forward = cameraDir; scene.roll = title ? 0 : puppet.lean * 0.16f; scene.fov = fov;
+    scene.forward = cameraDir; scene.roll = title ? 0 : puppet.lean * 0.16f + roll; scene.fov = fov;
 }
 
 void Game::updateHUD(const RacerState &s, float dt) {

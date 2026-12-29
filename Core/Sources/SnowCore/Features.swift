@@ -28,7 +28,7 @@ public struct Tunnel: Sendable {
     /// Half width of the channel, and the headroom under the roof.
     public static let half: Float = 4.4, headroom: Float = 6.4
     /// How far each side of the middle the roof can be ridden, and how far out the walls push.
-    static let ridable: Float = 4.2, outside: Float = 5.3
+    static let ridable: Float = 4.2, outside: Float = 5.6
     /// Height of the outside of the roof above the floor, `dx` metres from the middle.
     public static func shell(_ dx: Float) -> Float { 2.5 + 4.52 * sqrt(max(0, 1 - dx * dx / 25.7)) }
 }

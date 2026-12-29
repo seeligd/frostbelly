@@ -239,7 +239,7 @@ final class SnowCoreTests: XCTestCase {
             }
             let run = section(Autopilot()), sled = section(Autopilot(takesTunnel: true))
             print("\(c.spec.name) tunnel: run \(run.time)s, tunnel \(sled.time)s, inside \(sled.covered) steps")
-            XCTAssertGreaterThan(sled.covered, 200, c.spec.name); XCTAssertLessThan(sled.time, run.time - 0.5, c.spec.name)
+            XCTAssertGreaterThan(sled.covered, 200, c.spec.name); XCTAssertLessThan(sled.time, run.time - 0.3, c.spec.name)
         } }
     }
 

@@ -262,6 +262,32 @@ public final class Course: @unchecked Sendable {
         return (t.floor + up, simd_normalize(SIMD3(0.795 * dx / (up - 2.5), 1, next.floor - t.floor)))
     }
 
+    /// The inside of a covered tube as one smooth, closed surface: the icy floor, rounded into the walls and over the top.
+    /// `depth` is how far the point is beyond it (negative inside), `normal` points into the tube and `axis` along it, downhill.
+    public func tubeWall(_ p: SIMD3<Float>) -> (depth: Float, normal: SIMD3<Float>, axis: SIMD3<Float>)? {
+        guard let t = tunnelPath(-p.z), t.covered, let next = tunnelPath(-p.z + 1) else { return nil }
+        let dx = p.x - t.x, up = p.y - t.floor, bend = next.x - t.x, drop = next.floor - t.floor
+        // The floor. Past its edge it carries on as straight as it was there.
+        let reach = clamp(dx, -4.2, 4.2), s = surface(x: t.x + reach, z: p.z), slope = -s.normal.x / s.normal.y, tilt = sqrt(1 + slope * slope)
+        let low = (s.height + slope * (dx - reach) - p.y) / tilt, lowOut = SIMD2(slope, -1) / tilt
+        // The shell, an ellipse just inside the one that is drawn.
+        let q = SIMD2(dx / 4.75, (up - 2.5) / 4.2), r = max(0.25, simd_length(q)), g = SIMD2(q.x / 4.75, q.y / 4.2) / r, steep = max(0.05, simd_length(g))
+        let high = (r - 1) / steep, highOut = g / steep
+        let k: Float = 1.2, h = clamp(0.5 + 0.5 * (high - low) / k, 0, 1)
+        let depth = lerp(low, high, h) + k * h * (1 - h), out = lowOut + (highOut - lowOut) * h
+        let n = SIMD3(out.x, out.y, out.x * bend + out.y * drop), long = max(0.001, simd_length(n))
+        return (depth / long, -n / long, simd_normalize(SIMD3(bend, drop, -1)))
+    }
+
+    /// Which way a racer faces. In a tube, headings are measured across its wall, so left stays left all the way round.
+    public func facing(_ heading: Float, up: SIMD3<Float>, at p: SIMD3<Float>, tubed: Bool) -> SIMD3<Float> {
+        if tubed, let w = tubeWall(p) {
+            let along = simd_normalize(w.axis - up * simd_dot(w.axis, up)), right = simd_cross(along, up), turn = heading - atan2(w.axis.x, -w.axis.z)
+            return along * cos(turn) + right * sin(turn)
+        }
+        let flat = RacerState.direction(heading); return simd_normalize(flat - up * simd_dot(flat, up))
+    }
+
     /// Whether a racer is inside a tube, rather than on its roof or beside it. Nil where there is none.
     public func inTube(_ p: SIMD3<Float>) -> Bool? {
         guard let t = tunnelPath(-p.z), t.covered else { return nil }
@@ -407,7 +433,7 @@ public final class Course: @unchecked Sendable {
         }
         if let t = tunnelPath(d) {
             let dx = abs(x - t.x)
-            h = lerp(h, t.floor + 0.10 * dx * dx, (1 - smoothstep(Tunnel.half + 0.2, Tunnel.half + 2, dx)) * t.open)
+            h = lerp(h, t.floor + 0.10 * dx * dx, (1 - smoothstep(Tunnel.half + 0.2, Tunnel.half + (t.onRun ? 1.3 : 2), dx)) * t.open)
         }
         if pits { h -= Pit.depth * pitMask(x: x, d: d) }
         return h

@@ -1,7 +1,7 @@
 import simd
 
 extension Courses {
-    /// A skate park as big as a mountain: seven tubes, big ramps in front of them that throw you onto their roofs, stairs and half-pipes.
+    /// A skate park as big as a mountain: eight tubes, big ramps in front of them that throw you onto their roofs, stairs and half-pipes.
     public static let neonBowl = CourseSpec(
         id: "neon-bowl", name: "Neon Bowl", level: "Hard", sky: .neon, length: 1900, seed: 523,
         sections: [
@@ -35,7 +35,7 @@ extension Courses {
         powers: [(.speed, 60, 4), (.jump, 240, 0), (.magnet, 400, 0), (.magnet, 580, 0), (.magnet, 725, 4), (.speed, 850, 0), (.magnet, 1240, 0), (.jump, 1290, 0), (.jump, 1480, -4), (.magnet, 1565, 0), (.speed, 1720, 0), (.jump, 1790, 0)],
         sideSlope: 0.8,
         pits: [Pit(d: 1505, length: 17, bridge: (u: 5, half: 2.6), sag: -0.2)],
-        tunnels: [Tunnel(128, 232, onRun: 0), Tunnel(start: 455, end: 705, side: 1, offset: 25), Tunnel(738, 838, onRun: -6.5), Tunnel(882, 990, onRun: 0), Tunnel(1120, 1220, onRun: 0), Tunnel(1317, 1425, onRun: 0), Tunnel(start: 1535, end: 1785, side: -1, offset: 21)],
+        tunnels: [Tunnel(128, 232, onRun: 0), Tunnel(start: 455, end: 705, side: 1, offset: 25), Tunnel(738, 838, onRun: -6.5), Tunnel(882, 990, onRun: 0), Tunnel(1120, 1220, onRun: 0), Tunnel(1226, 1311, onRun: -43.7), Tunnel(1317, 1425, onRun: 0), Tunnel(start: 1535, end: 1785, side: -1, offset: 21)],
         arches: [30, 725, 1008, 1475, 1850], spires: [SIMD3(110, -9, 3.4), SIMD3(560, 9, 3.4), SIMD3(700, -11.5, 3.6), SIMD3(1040, 13, 3.4), SIMD3(1745, 9, 3.4)],
         branches: [
             Branch("Bowl Garden", style: .fish, start: 1015, end: 1465, join: 105, wall: 0.08,
@@ -46,8 +46,8 @@ extension Courses {
             Branch("Mega Ramp", style: .fast, start: 1015, end: 1465, join: 105, wall: 0.12,
                    path: [Branch.Node(1015, x: -42, width: 9), Branch.Node(1200, x: -44, width: 8), Branch.Node(1465, x: -42, width: 9)],
                    kickers: [Kicker(d: 1330, u: 0, width: 9, length: 15, height: 1.8)],
-                   ribbons: [IceRibbon(1095, 1310, cover: 0.9), IceRibbon(1345, 1440, cover: 0.9)], fish: [FishLine(d: 1130, u: 0, count: 5), FishLine(d: 1230, u: 0, count: 6), FishLine(d: 1328, u: 0, count: 6, spacing: 6, lift: 2.5)],
-                   powers: [(.speed, 1085, 0), (.speed, 1130, 0), (.speed, 1175, 0), (.speed, 1220, 0), (.speed, 1265, 0), (.speed, 1310, 0), (.speed, 1355, 0), (.speed, 1400, 0)]),
+                   ribbons: [IceRibbon(1095, 1310, cover: 0.9), IceRibbon(1345, 1440, cover: 0.9)], fish: [FishLine(d: 1130, u: 0, count: 5), FishLine(d: 1240, u: 0, count: 7, spacing: 9, tunnel: true), FishLine(d: 1328, u: 0, count: 6, spacing: 6, lift: 2.5)],
+                   powers: [(.speed, 1085, 0), (.speed, 1130, 0), (.speed, 1175, 0), (.speed, 1220, 0), (.speed, 1318, 0), (.speed, 1355, 0), (.speed, 1400, 0)]),
         ],
         drops: [Drop(512, 1.3), Drop(535, 1.3), Drop(558, 1.3)],
         cabins: [SIMD2(20, -26), SIMD2(705, -25), SIMD2(1000, 27), SIMD2(1885, 26)], snowmen: [SIMD2(40, 18), SIMD2(255, -18), SIMD2(730, 21), SIMD2(1005, -20), SIMD2(1478, 20), SIMD2(1830, -20)],

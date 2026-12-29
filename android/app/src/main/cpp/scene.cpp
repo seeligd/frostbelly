@@ -113,14 +113,19 @@ void Puppet::pose(Visual &out, const RacerState &s, int character, const Rig &ri
     constexpr V3 X{1, 0, 0}, Y{0, 1, 0}, Z{0, 0, 1}; auto ease = [&](float rate) { return 1 - std::exp(-rate * dt); };
     Who who = Who(character); float flying = s.airborne && s.airTime > 0.1f ? 1 : 0;
     airPose += (flying - airPose) * ease(flying > 0 ? 7 : 14);
-    bodyUp = normalize(lerp(bodyUp, flying > 0 ? Y : s.normal, ease(flying > 0 ? 2.5f : 16)));
+    // Upside down out of a tube, the body rolls over quickly enough to land on its belly.
+    V3 goal = flying > 0 ? Y : s.normal; float off = std::acos(clamp(dot(bodyUp, goal), -1, 1));
+    if (off > 0.001f) {
+        V3 turn = cross(bodyUp, goal), axis = length(turn) > 0.02f ? normalize(turn) : RacerState::direction(s.heading); float a = off * ease(flying > 0 ? 2.5f + 3 * smoothstep(0.5f, 1.6f, off) : 16);
+        bodyUp = normalize(bodyUp * std::cos(a) + cross(axis, bodyUp) * std::sin(a) + axis * (dot(axis, bodyUp) * (1 - std::cos(a))));
+    }
     float climb = std::atan2(s.velocity.y, max(2.f, length(s.velocity.x, s.velocity.z)));
     bodyPitch += ((flying > 0 ? clamp(climb * 0.8f + 0.12f, -0.7f, 0.6f) : 0) - bodyPitch) * ease(6);
     lean += (s.steer * (0.20f + 0.40f * smoothstep(4, 22, s.speed())) - lean) * ease(10);
     squash += ((s.charging ? s.charge * 0.75f : 0) - squash) * ease(s.charging ? 14 : 7);
     spin = max(0.f, spin - dt * 1.5f);
 
-    V3 heading = RacerState::direction(s.heading), fwd = normalize(heading - bodyUp * dot(heading, bodyUp)), right = cross(fwd, bodyUp);
+    V3 fwd = course.facing(s.heading, bodyUp, s.position, s.tubed && !s.airborne), right = cross(fwd, bodyUp);
     // `show` rises and falls through a signature move; it drives the limbs and the yuzu.
     M4 flip; float show = 0;
     if (s.trick != Flick::none) {
@@ -135,7 +140,7 @@ void Puppet::pose(Visual &out, const RacerState &s, int character, const Rig &ri
                 flip = who == Who::penguin ? M4::rotate(-a * 2, Z) : who == Who::capybara ? M4::rotate(a, X) : M4::rotate(a * 3, Y);
         }
     }
-    M4 frame = M4::basis(right, bodyUp, -fwd, s.position + V3{0, -0.035f, 0});
+    M4 frame = M4::basis(right, bodyUp, -fwd, s.position - bodyUp * 0.035f);
     M4 still = M4::rotate(bodyPitch * (who == Who::walrus ? 1 - show : 1), X) * M4::rotate(-lean, Z) * M4::rotate(spin * spin * 2 * PI, Y);
     M4 stretch = M4::scale({1 + squash * 0.13f, 1 - squash * 0.24f, 1 + squash * 0.05f}); V3 centre{0, 0.38f, 0};
     M4 root = frame * M4::pivot(centre, flip * still) * stretch;

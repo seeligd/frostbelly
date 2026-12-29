@@ -125,13 +125,13 @@ enum Export {
         var s = from
         s.charge = 0; s.charging = false; s.combo = 0; s.tricks = 0; s.trick = nil; s.trickProgress = 0; s.falling = 0; s.elapsed = 0; s.fishCount = 0; s.stun = h(1) < 0.1 ? 0.3 : 0
         s.boost = h(2) < 0.2 ? 1 : 0; s.superJump = h(3) < 0.2 ? 1 : 0; s.magnet = h(4) < 0.2 ? 1 : 0
-        if h(5) < 0.3 { s.position.x += (h(6) - 0.5) * 50; s.position.y = c.ground(x: s.position.x, z: s.position.z, y: s.position.y + 30).height }
+        if h(5) < 0.3 { s.tubed = false; s.position.x += (h(6) - 0.5) * 50; s.position.y = c.ground(x: s.position.x, z: s.position.z, y: s.position.y + 30).height }
         if h(7) < 0.3 { s.airborne = true; s.airTime = 0.2; s.position.y += 0.5 + 2 * h(8); if h(9) < 0.6 { s.trick = Flick(rawValue: Int(h(10) * 5)); s.trickProgress = h(11) } }
         let hold = Int(h(12) * 50), flick = h(13) < 0.4 ? Flick(rawValue: Int(h(14) * 5)) : nil, steer = h(15) * 2 - 1
         func input(_ i: Int) -> RacerInput { RacerInput(steer: steer, brake: h(16) < 0.15, paddle: h(17) < 0.3, jump: h(18) < 0.4 && i < hold, flick: i == 3 ? flick : nil) }
         func put(_ w: inout Writer, _ s: RacerState) {
             w.v(s.position); w.v(s.velocity); w.v(s.normal); w.f(s.heading, s.steer, s.airTime, s.charge, s.stun, s.slip, s.ice, s.elapsed, s.boost, s.superJump, s.magnet, s.trickProgress, s.falling)
-            for v in [s.airborne ? 1 : 0, s.charging ? 1 : 0, s.fishCount, s.finished ? 1 : 0, s.trick?.rawValue ?? -1, s.combo, s.tricks] { w.i(v) }
+            for v in [s.airborne ? 1 : 0, s.charging ? 1 : 0, s.fishCount, s.finished ? 1 : 0, s.trick?.rawValue ?? -1, s.combo, s.tricks, s.tubed ? 1 : 0] { w.i(v) }
         }
         put(&w, s); w.i(hold); w.i(flick?.rawValue ?? -1); w.f(steer); w.i(h(16) < 0.15 ? 1 : 0); w.i(h(17) < 0.3 ? 1 : 0); w.i(h(18) < 0.4 ? 1 : 0)
         var r = Racer(course: c, handling: who.handling, from: s); for i in 0..<60 { r.step(input(i)) }

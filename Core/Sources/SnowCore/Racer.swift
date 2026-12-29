@@ -42,6 +42,8 @@ public struct RacerState: Sendable {
     public var trickProgress: Float = 0
     /// Tricks finished during this flight, and over the whole race.
     public var combo = 0, tricks = 0
+    /// Inside a tube, where the walls and the roof can be ridden too.
+    public var tubed = false
     /// Seconds spent dropping into a pit; 0 when not.
     public var falling: Float = 0
     public var speed: Float { simd_length(velocity) }
@@ -59,7 +61,7 @@ public struct Racer: Sendable {
     static let gravity = SIMD3<Float>(0, -9.81, 0)
 
     public let course: Course, handling: Handling
-    public fileprivate(set) var state = RacerState()
+    public internal(set) var state = RacerState()
     public private(set) var collected: [Bool]
     public var events: [RacerEvent] = []
     public private(set) var takenPowers: [Bool]
@@ -113,8 +115,8 @@ public struct Racer: Sendable {
            !course.ground(x: state.position.x, z: state.position.z, y: state.position.y).deck {
             loseCombo(); state.falling = dt; state.airborne = true; events.append(.fell); return
         }
-        contact(dt)
-        ride(dt)
+        enterOrLeaveTube()
+        if state.tubed { tubeContact() } else { contact(dt); ride(dt) }
         collide()
         collectFish()
         collectPowers()
@@ -133,7 +135,7 @@ public struct Racer: Sendable {
         state.position = SIMD3(x, s.height, z); state.normal = s.normal
         state.velocity = .zero; state.heading = 0; state.airborne = false; state.stun = 0
         state.charge = 0; state.charging = false
-        state.trick = nil; state.combo = 0; queued = nil; reward = 0; unsettled = (0, 0, 0); state.falling = 0; state.boost = 0; state.airTime = 0
+        state.trick = nil; state.combo = 0; queued = nil; reward = 0; unsettled = (0, 0, 0); state.falling = 0; state.boost = 0; state.airTime = 0; state.tubed = false
         stuck = 0
         events.append(.respawned)
     }
@@ -146,7 +148,64 @@ public struct Racer: Sendable {
         if state.falling > 0.75 { respawn() }
     }
 
-    /// The tunnel pulls you along, and its walls and roof keep you in.
+    // MARK: Inside a tube
+
+    /// The speed it takes to stay on a wall that leans over, up to upside down on the roof.
+    static func wallSpeed(_ n: SIMD3<Float>) -> Float { n.y > 0.25 ? 0 : 8 + 6 * clamp((0.25 - n.y) / 1.25, 0, 1) }
+
+    private mutating func enterOrLeaveTube() {
+        let t = course.tunnelPath(state.distance)
+        if state.tubed {
+            guard t?.covered != true || state.finished else { return }
+            state.tubed = false
+            if state.normal.y < 0.9 { faceForwards() }
+            guard !state.airborne, state.normal.y < 0.7 else { return }
+            // Shot out of the end from a wall or the roof: mostly forwards, to come down on the run.
+            state.velocity.x = clamp(state.velocity.x, -5, 5); state.velocity.y = min(state.velocity.y, 3)
+            state.airborne = true; state.airTime = 0.12; state.normal = SIMD3(0, 1, 0)
+        } else if let t, t.covered, !state.finished {
+            let dx = abs(state.position.x - t.x), up = state.position.y - t.floor
+            state.tubed = up < Tunnel.shell(dx) - 0.5 && dx < Tunnel.half + (t.onRun ? 0.25 : 0.6)
+        }
+    }
+
+    /// Turns the heading, which on a wall is measured across it, back into one on the ground.
+    private mutating func faceForwards() {
+        if simd_length(SIMD2(state.velocity.x, state.velocity.z)) > 1 { state.heading = atan2(state.velocity.x, -state.velocity.z) }
+    }
+
+    /// Slides round the inside of the tube, right over the top when fast enough. Nothing gets out through it.
+    private mutating func tubeContact() {
+        guard let w = course.tubeWall(state.position) else { return }
+        let n = w.normal, vn = simd_dot(state.velocity, n)
+        if state.airborne {
+            guard w.depth >= 0 else { return }
+            state.position += n * w.depth
+            guard vn < 0 else { return }
+            state.velocity -= n * vn
+            if n.y < -0.25 { return }       // a jump that reaches the roof just drops back
+            if state.airTime > 0.3 { events.append(.landed(-vn)) }
+            state.airborne = false; state.airTime = 0; state.normal = n
+            if n.y < 0.9 {
+                let along = simd_normalize(w.axis - n * simd_dot(w.axis, n)), right = simd_cross(along, n)
+                if state.speed > 1 { state.heading = wrapAngle(atan2(w.axis.x, -w.axis.z) + atan2(simd_dot(state.velocity, right), simd_dot(state.velocity, along))) }
+            }
+            settleTricks()
+        } else if w.depth < -0.35 || state.speed < Self.wallSpeed(n) {
+            if state.normal.y < 0.7 { faceForwards() }
+            state.velocity += n * 0.5
+            state.airborne = true; state.airTime = 0
+        } else {
+            let speed = simd_length(state.velocity); var v = state.velocity - n * vn; let kept = simd_length(v)
+            if abs(vn) < 3, kept > 0.1 { v *= speed / kept }
+            state.velocity = v; state.position += n * w.depth; state.normal = n
+        }
+    }
+
+    /// Towards the racer's own up: away from the wall in a tube, otherwise straight up.
+    private var overhead: SIMD3<Float> { state.tubed && !state.airborne ? state.normal : SIMD3(0, 1, 0) }
+
+    /// The mouths of a tunnel pull you along too, and from outside its walls keep you out.
     private mutating func ride(_ dt: Float) {
         guard let t = course.tunnelPath(state.distance), !state.finished else { return }
         let dx = state.position.x - t.x, up = state.position.y - t.floor
@@ -160,13 +219,6 @@ public struct Racer: Sendable {
         if t.open > 0.5, !state.airborne, !state.braking {
             state.velocity += RacerState.direction(state.heading) * (17 * max(0, 1 - state.speed / 50) * dt)
         }
-        guard t.covered else { return }
-        if abs(dx) > Tunnel.half {
-            state.position.x = t.x + (dx > 0 ? Tunnel.half : -Tunnel.half)
-            if state.velocity.x * dx > 0 { state.velocity.x *= -0.2 }
-        }
-        let ceiling = min(Tunnel.headroom - 1, Tunnel.shell(dx) - 0.9)
-        if up > ceiling { state.position.y = t.floor + ceiling; state.velocity.y = min(0, state.velocity.y) }
     }
 
     private mutating func ground(_ input: RacerInput, _ dt: Float) {
@@ -174,7 +226,16 @@ public struct Racer: Sendable {
         let ice = course.iciness(x: state.position.x, z: state.position.z)
         let powder = course.powder(x: state.position.x, z: state.position.z)
         state.ice = ice
-        let along = Self.gravity - n * simd_dot(Self.gravity, n)
+        var along = Self.gravity - n * simd_dot(Self.gravity, n)
+        // In a tube, directions are measured across the wall, from the way the tube runs.
+        let wall = state.tubed ? course.tubeWall(state.position) : nil
+        let axis = wall.map { simd_normalize($0.axis - n * simd_dot($0.axis, n)) } ?? SIMD3(0, 0, -1), across = simd_cross(axis, n), runs = wall.map { atan2($0.axis.x, -$0.axis.z) } ?? 0
+        func way(_ v: SIMD3<Float>) -> Float { wall == nil ? atan2(v.x, -v.z) : runs + atan2(simd_dot(v, across), simd_dot(v, axis)) }
+        // Speed presses the racer to the wall, so steering can carry them up and over.
+        let carve = wall == nil ? 0 : smoothstep(9, 18, state.speed) * abs(state.steer)
+        if wall != nil { along -= across * (simd_dot(along, across) * 0.6 * carve) }
+        // Too steep for edges to hold: a bank like that is slid down, whichever way the racer steers.
+        let cliff = wall == nil ? smoothstep(0.27, 0.40, 1 - n.y) : 0
         var v = state.velocity + along * (simd_dot(along, state.velocity) > 0 ? handling.pull : 1) * dt
 
         // Steering turns the body; the edges then pull the velocity round to match.
@@ -182,40 +243,55 @@ public struct Racer: Sendable {
         var yaw = state.steer * lerp(2.1, 1.25, clamp(speed / 30, 0, 1)) * handling.turn
         if state.braking { yaw *= 1.45 }
         // You can carve across the hill, but steering alone never turns you round to face back up it.
-        yaw *= turnRoom
+        yaw *= wall == nil ? turnRoom : wallRoom(runs)
         // On a slope the nose drops towards the fall line, so banks lead back into the valley.
-        let fallLine = atan2(along.x, -along.z), steepness = simd_length(SIMD2(along.x, along.z))
-        yaw += sin(clamp(wrapAngle(fallLine - state.heading), -.pi / 2, .pi / 2)) * steepness * Self.noseDrop * (1 - 0.5 * abs(state.steer))
+        let fallLine = way(along), steepness = wall == nil ? simd_length(SIMD2(along.x, along.z)) : simd_length(along)
+        yaw += sin(clamp(wrapAngle(fallLine - state.heading), -.pi / 2, .pi / 2)) * steepness * Self.noseDrop * (1 - 0.5 * abs(state.steer) * (1 - cliff)) * (1 - 0.85 * carve)
         state.heading += yaw * dt
         if speed > 1.5 {
-            let course = atan2(v.x, -v.z)
-            state.heading += wrapAngle(course - state.heading) * min(1, dt * lerp(2.6, 0.7, abs(state.steer)))
+            state.heading += wrapAngle(way(v) - state.heading) * min(1, dt * lerp(2.6, 0.7, abs(state.steer)))
         }
         state.heading = wrapAngle(state.heading)
 
-        let flat = RacerState.direction(state.heading)
-        let fwd = simd_normalize(flat - n * simd_dot(flat, n)), side = simd_cross(fwd, n)
+        let flat = RacerState.direction(state.heading), turn = state.heading - runs
+        let fwd = wall == nil ? simd_normalize(flat - n * simd_dot(flat, n)) : axis * cos(turn) + across * sin(turn), side = simd_cross(fwd, n)
         var vf = simd_dot(v, fwd), vs = simd_dot(v, side)
         state.slip = vs
         let before = vs
         // Edges hold a carve, not your weight: on a steep bank, or barely moving, you slip down sideways.
         let sideways = abs(simd_dot(along, side))
-        let hold = lerp(1, 0.25, smoothstep(1.2, 4, sideways) * (1 - 0.6 * abs(state.steer))) * lerp(0.15, 1, smoothstep(0, 7, speed))
-        vs *= exp(-lerp(4.6, 0.85, ice) * handling.grip * hold * dt)
+        let hold = lerp(1, 0.25, smoothstep(1.2, 4, sideways) * (1 - 0.6 * abs(state.steer))) * lerp(0.15, 1, smoothstep(0, 7, speed)) * (1 - 0.9 * cliff)
+        vs *= exp(-lerp(4.6, wall == nil ? 0.85 : 2.6, ice) * handling.grip * hold * dt)
         // A clean carve keeps most of its speed.
         if vf > 0 { vf = sqrt(vf * vf + 0.8 * (before * before - vs * vs)) }
         v = fwd * vf + side * vs
 
         let now = simd_length(v)
         if now > 0.01 {
-            var decel = 9.81 * n.y * (lerp(0.035, 0.012, ice) + 0.16 * powder * handling.powder * smoothstep(1, 11, now))     // deep snow slows you, but never strands you
+            var decel = 9.81 * abs(n.y) * (lerp(0.035, 0.012, ice) + 0.16 * powder * handling.powder * smoothstep(1, 11, now))     // deep snow slows you, but never strands you
             decel += (state.charging ? 0.0030 : 0.0037) * handling.drag * now * now
             if state.braking { decel += lerp(7.5, 2.2, ice) }
             v *= max(0, now - decel * dt) / now
         }
         if state.boost > 0, !state.braking { v += fwd * (10 * max(0, 1 - now / Self.topSpeed)) * dt }
         if state.paddling, now < Self.paddleLimit { v += fwd * (6.5 * handling.paddle * (1 - now / Self.paddleLimit)) * dt }
+        if cliff > 0 {      // and it cannot be climbed
+            let up = simd_normalize(SIMD3(0, 1, 0) - n * n.y), climb = simd_dot(v, up)
+            if climb > 0 { v -= up * (climb * min(1, 6 * cliff * dt)) }
+        }
+        if wall != nil {
+            if !state.braking { v += fwd * (19 * max(0, 1 - simd_length(v) / 50) * dt) }      // the tube pulls you along
+            // Without steering the swing from side to side dies down, and the last stretch straightens everyone out for the way out.
+            let ending = course.tunnelPath(state.distance + 14)?.covered != true, settle = ending ? 5 : 1.4 * (1 - abs(state.steer)), speed = simd_length(v)
+            v -= across * (simd_dot(v, across) * min(1, settle * dt)); let kept = simd_length(v); if kept > 0.1 { v *= speed / kept }
+            if ending { state.heading = wrapAngle(state.heading - wrapAngle(state.heading - runs) * min(1, 5 * dt)) }
+        }
         state.velocity = v
+    }
+
+    /// In a tube steering leads round the wall, never back up it.
+    private func wallRoom(_ runs: Float) -> Float {
+        let turned = wrapAngle(state.heading - runs); return state.steer * turned > 0 ? 1 - smoothstep(0.40, 0.75, abs(turned)) : 1
     }
 
     /// How much further steering may turn the racer: all the way downhill, nothing once side-on to the hill.
@@ -249,7 +325,8 @@ public struct Racer: Sendable {
         if !state.airborne || state.airTime < 0.12 {
             let power = (3.4 + 3.4 * charge) * handling.jump * (state.superJump > 0 ? 1.55 : 1)
             let vn = min(0, simd_dot(state.velocity, state.normal))
-            state.velocity += -state.normal * vn + simd_normalize(state.normal + SIMD3(0, 1, 0)) * power
+            state.velocity += -state.normal * vn + simd_normalize(state.normal + SIMD3(0, state.tubed ? max(0, state.normal.y) : 1, 0)) * power
+            if state.tubed, state.normal.y < 0.7 { faceForwards() }
             state.airborne = true
             state.airTime = 0.12
             events.append(.jumped(charge))
@@ -314,7 +391,7 @@ public struct Racer: Sendable {
     }
 
     private mutating func collectPowers() {
-        let p = state.position + SIMD3(0, 0.45, 0)
+        let p = mouth
         for (i, item) in course.powerUps.enumerated() where !takenPowers[i] && simd_distance_squared(p, item.position) < 1.9 * 1.9 {
             takenPowers[i] = true
             switch item.kind { case .speed: state.boost = max(state.boost, 3); case .jump: state.superJump = 9; case .magnet: state.magnet = 9 }
@@ -397,7 +474,7 @@ public struct Racer: Sendable {
         pulled.removeAll { collected[$0.fish] }
     }
 
-    private var mouth: SIMD3<Float> { state.position + SIMD3(0, 0.45, 0) }
+    private var mouth: SIMD3<Float> { state.position + overhead * 0.45 }
 
     /// Where a fish on its way to the racer is now: slow to lift off, then faster and faster.
     public func position(of p: Pulled) -> SIMD3<Float> {

@@ -64,6 +64,8 @@ enum Capture {
         } else { game.ghost = nil }
         // Fly every jump with the signature move, up close.
         if args.contains("--tunnel") { let pilot = Autopilot(takesTunnel: true); game.script = { s in pilot.input(for: s, on: course, collected: [Bool](repeating: false, count: course.fish.count)) } }
+        // Keep turning left inside every tube, up the wall and over.
+        if args.contains("--loop") { let pilot = Autopilot(takesTunnel: true); game.script = { s in s.tubed ? RacerInput(steer: -1) : pilot.input(for: s, on: course, collected: [Bool](repeating: false, count: course.fish.count)) } }
         if args.contains("--magnet"), let goal = course.powerUps.first(where: { $0.kind == .magnet })?.position {
             let pilot = Autopilot()
             game.script = { s in

@@ -253,29 +253,30 @@ final class Game {
 
     private func effects(_ s: RacerState, _ dt: Float) {
         scene.stamps.removeAll(keepingCapacity: true)
-        let slide = abs(s.slip), fwd = RacerState.direction(s.heading), side = V3(cos(s.heading), 0, sin(s.heading))
+        let slide = abs(s.slip), fwd = RacerState.direction(s.heading), up = s.tubed && !s.airborne ? s.normal : V3(0, 1, 0), onWall = up.y < 0.7
+        let side = onWall ? simd_normalize(simd_cross(V3(0, 0, -1), up)) : V3(cos(s.heading), 0, sin(s.heading))
         let under = course.ground(x: s.position.x, z: s.position.z, y: s.position.y), gap = s.position.y - under.height
         if s.falling == 0, !s.airborne || gap < 0.09 {
-            if under.deck { lastTrail = nil } else if let l = lastTrail, simd_distance(l, s.position) < 4, simd_distance(l, s.position) > 0.0005 {
+            if under.deck || onWall { lastTrail = nil } else if let l = lastTrail, simd_distance(l, s.position) < 4, simd_distance(l, s.position) > 0.0005 {
                 let deep = lerp(0.105, 0.018, s.ice), w = 0.27 + min(0.22, slide * 0.03)
                 scene.stamps.append(TrailStamp(a: V4(l.x, l.z, s.position.x, s.position.z), b: V4(w, deep, deep * 0.55, 0)))
             }
-            if !under.deck { lastTrail = s.position }
+            if !under.deck, !onWall { lastTrail = s.position }
             let edge = abs(s.steer) * smoothstep(6, 20, s.speed)
             let amount = (min(slide, 9) * 0.14 + edge * 0.75 + (s.braking ? 0.7 : 0.05)) * min(1, s.speed / 11) * lerp(1, 0.3, s.ice)
             var n = amount * 340 * dt + particles.random(0...1)
             let dir: Float = s.steer > 0 ? -1 : 1      // snow flies to the outside of the turn
             while n > 1 {
                 n -= 1
-                let out = side * dir * particles.random(0.6...3.6) * (0.4 + slide * 0.16 + edge * 0.35) + V3(0, particles.random(0.9...4.4) * (0.5 + slide * 0.09 + edge * 0.35), 0)
-                let from = s.position + side * dir * particles.random(0.1...0.38) - fwd * particles.random(-0.3...0.5) + V3(0, 0.05, 0)
+                let out = side * dir * particles.random(0.6...3.6) * (0.4 + slide * 0.16 + edge * 0.35) + up * (particles.random(0.9...4.4) * (0.5 + slide * 0.09 + edge * 0.35))
+                let from = s.position + side * dir * particles.random(0.1...0.38) - fwd * particles.random(-0.3...0.5) + up * 0.05
                 particles.emit(from, s.velocity * particles.random(0.4...0.75) + out, size: particles.random(0.04...0.23), life: particles.random(0.4...1.05),
                                color: V4(1, 1, 1, particles.random(0.25...0.75)))
             }
         } else { lastTrail = nil }
         if s.boost > 0 {        // a warm slipstream
             for side in [Float(-1), 1] {
-                particles.emit(s.position + V3(cos(s.heading), 0, sin(s.heading)) * (side * 0.34) - fwd * 0.6 + V3(0, 0.35, 0), s.velocity * 0.25 + V3(particles.random(-0.4...0.4), particles.random(-0.1...0.6), 0),
+                particles.emit(s.position + simd_cross(simd_normalize(s.velocity + V3(0, 0, -0.01)), up) * (side * 0.34) - fwd * 0.6 + up * 0.35, s.velocity * 0.25 + V3(particles.random(-0.4...0.4), particles.random(-0.1...0.6), 0),
                                size: particles.random(0.05...0.10), life: 0.35, color: V4(4.5, 1.9, 0.4, 0.8))
             }
         }
@@ -284,14 +285,19 @@ final class Game {
 
     /// Whether the racer went into the last tube, or over it.
     @ObservationIgnored private var tubed = false
+    @ObservationIgnored private var roll: Float = 0
 
     private func moveCamera(_ s: RacerState, _ dt: Float) {
         let target: V3, look: V3
-        let moving = s.speed > 2 ? simd_normalize(V3(s.velocity.x, 0, s.velocity.z) + RacerState.direction(s.heading) * 2) : RacerState.direction(s.heading)
+        let onWall = s.tubed && s.normal.y < 0.7      // where the heading is measured across the wall
+        let moving = s.speed > 2 ? simd_normalize(V3(s.velocity.x, 0, s.velocity.z) + (onWall ? .zero : RacerState.direction(s.heading) * 2)) : RacerState.direction(s.heading)
+        // In a tube the camera tips a little with the racer. A sine, so that it never jumps on the way round.
+        roll += ((s.tubed && !s.airborne ? s.normal.x * 0.30 : 0) - roll) * (1 - exp(-5 * dt))
+        let above = s.tubed && !s.airborne ? s.normal : V3(0, 1, 0)
         var stiffness: Float = 7
         let eyes = view == .eyes && phase != .title && !racer.state.finished
         // Under a roof the high view comes down behind the racer.
-        tubed = course.inTube(s.position) ?? tubed
+        if course.inTube(s.position) != nil { tubed = s.tubed }
         let roofed = [-10, 0, 12].contains { ahead in (ahead > 0 || tubed) && course.tunnelPath(s.distance + ahead).map { $0.covered && abs(s.position.x - $0.x) < Tunnel.half + 6 && s.position.y < $0.floor + Tunnel.headroom } ?? false }
         let wantWide: Float = view == .high && !roofed ? 1 : 0
         wide = cameraReady ? wide + (wantWide - wide) * (1 - exp(-3 * dt)) : wantWide
@@ -312,12 +318,12 @@ final class Game {
             target = s.position + V3(sin(a) * 4.6, 1.5, cos(a) * 4.6); look = s.position + V3(0, 0.55, 0); stiffness = 2.5
         } else if eyes {
             let slope = clamp(s.velocity.y / max(6, s.speed), -0.65, 0.35)
-            target = s.position + moving * 0.35 + V3(0, 0.80, 0); look = target + moving * 10 + V3(0, slope * 8.5 - 0.6, 0); stiffness = 30
+            target = s.position + moving * 0.35 + above * 0.80; look = target + moving * 10 + V3(0, slope * 8.5 - 0.6, 0); stiffness = 30
         } else {
             let back = lerp(3.9, 7.6, wide) + lerp(1.2, 2.0, wide) * smoothstep(8, 32, s.speed)
             let slope = clamp(s.velocity.y / max(6, s.speed), -0.65, 0.2)
-            target = s.position - moving * back + V3(0, lerp(1.85, 4.2, wide) - slope * back * 0.80, 0)
-            look = s.position + moving * 7.5 + V3(0, 0.65 + slope * 6.2, 0)
+            target = s.position - moving * back + above * lerp(1.85, 4.2, wide) - V3(0, slope * back * 0.80, 0)
+            look = s.position + moving * 7.5 + above * 0.65 + V3(0, slope * 6.2, 0)
         }
         let wantFOV: Float = phase == .title ? 0.86 : (eyes ? 1.08 : 0.98) + 0.30 * smoothstep(8, 34, s.speed)
         if !cameraReady { cameraPos = target; cameraDir = simd_normalize(look - target); fov = wantFOV; cameraReady = true }
@@ -343,7 +349,7 @@ final class Game {
         let j = shake * shake * 0.35
         scene.camera = cameraPos + V3(sin(clock * 71), sin(clock * 83 + 1), sin(clock * 67 + 2)) * j
         scene.forward = cameraDir
-        scene.roll = phase == .title ? 0 : puppet.lean * 0.16
+        scene.roll = phase == .title ? 0 : puppet.lean * 0.16 + roll
         scene.fov = fov
     }
 

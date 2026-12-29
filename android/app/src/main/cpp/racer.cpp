@@ -38,7 +38,8 @@ void Racer::step(const Input &input) {
     if (auto rim = course.pitRim(p.x, p.z); rim && p.y < *rim - 1.3f && !course.ground(p.x, p.z, p.y).deck) {
         loseCombo(); state.falling = dt; state.airborne = true; events.push_back({Event::fell}); return;
     }
-    contact(); ride(); collide(); collectFish(); collectPowers();
+    enterOrLeaveTube(); if (state.tubed) tubeContact(); else { contact(); ride(); }
+    collide(); collectFish(); collectPowers();
 
     if (!state.finished && state.distance() >= course.length()) { state.finished = true; events.push_back({Event::finished}); }
     bool lost = course.powder(state.position.x, state.position.z) > 0.8f;
@@ -50,7 +51,7 @@ void Racer::respawn() {
     float d = state.distance(); for (auto &p : course.pits) if (d > p.d - 12 && d < p.end() + 6) d = p.end() + 6;      // never back over a pit
     float x = course.nearestLane(state.position.x, d).x; Surface s = course.surface(x, -d);
     state.position = {x, s.height, -d}; state.normal = s.normal; state.velocity = {}; state.heading = 0; state.airborne = false; state.stun = 0; state.charge = 0; state.charging = false;
-    state.trick = Flick::none; state.combo = 0; queued = Flick::none; reward = 0; unsettled = {}; state.falling = 0; state.boost = 0; state.airTime = 0; stuck = 0;
+    state.trick = Flick::none; state.combo = 0; queued = Flick::none; reward = 0; unsettled = {}; state.falling = 0; state.boost = 0; state.airTime = 0; state.tubed = false; stuck = 0;
     events.push_back({Event::respawned});
 }
 void Racer::fall() {
@@ -59,7 +60,48 @@ void Racer::fall() {
     state.position += state.velocity * dt; if (state.falling > 0.75f) respawn();
 }
 
-/// The tunnel pulls you along, and its walls and roof keep you in.
+// MARK: Inside a tube. See Racer.swift.
+
+static float wallSpeed(V3 n) { return n.y > 0.25f ? 0 : 8 + 6 * clamp((0.25f - n.y) / 1.25f, 0, 1); }       // what it takes to stay on a wall that leans over
+void Racer::faceForwards() { if (length(state.velocity.x, state.velocity.z) > 1) state.heading = std::atan2(state.velocity.x, -state.velocity.z); }
+float Racer::wallRoom(float runs) const { float turned = wrapAngle(state.heading - runs); return state.steer * turned > 0 ? 1 - smoothstep(0.40f, 0.75f, fabs(turned)) : 1; }
+void Racer::enterOrLeaveTube() {
+    auto t = course.tunnelPath(state.distance());
+    if (state.tubed) {
+        if (t && t->covered && !state.finished) return;
+        state.tubed = false; if (state.normal.y < 0.9f) faceForwards();
+        if (state.airborne || state.normal.y >= 0.7f) return;
+        // Shot out of the end from a wall or the roof: mostly forwards, to come down on the run.
+        state.velocity.x = clamp(state.velocity.x, -5, 5); state.velocity.y = min(state.velocity.y, 3.f); state.airborne = true; state.airTime = 0.12f; state.normal = {0, 1, 0};
+    } else if (t && t->covered && !state.finished) {
+        float dx = fabs(state.position.x - t->x), up = state.position.y - t->floor; state.tubed = up < Tunnel::shell(dx) - 0.5f && dx < Tunnel::half + (t->onRun ? 0.25f : 0.6f);
+    }
+}
+/// Slides round the inside of the tube, right over the top when fast enough. Nothing gets out through it.
+void Racer::tubeContact() {
+    auto w = course.tubeWall(state.position); if (!w) return;
+    V3 n = w->normal; float vn = dot(state.velocity, n);
+    if (state.airborne) {
+        if (w->depth < 0) return;
+        state.position += n * w->depth; if (vn >= 0) return;
+        state.velocity -= n * vn; if (n.y < -0.25f) return;       // a jump that reaches the roof just drops back
+        if (state.airTime > 0.3f) events.push_back({Event::landed, -vn});
+        state.airborne = false; state.airTime = 0; state.normal = n;
+        if (n.y < 0.9f && state.speed() > 1) {
+            V3 along = normalize(w->axis - n * dot(w->axis, n)), right = cross(along, n);
+            state.heading = wrapAngle(std::atan2(w->axis.x, -w->axis.z) + std::atan2(dot(state.velocity, right), dot(state.velocity, along)));
+        }
+        settleTricks();
+    } else if (w->depth < -0.35f || state.speed() < wallSpeed(n)) {
+        if (state.normal.y < 0.7f) faceForwards();
+        state.velocity += n * 0.5f; state.airborne = true; state.airTime = 0;
+    } else {
+        float speed = length(state.velocity); V3 v = state.velocity - n * vn; float kept = length(v); if (fabs(vn) < 3 && kept > 0.1f) v *= speed / kept;
+        state.velocity = v; state.position += n * w->depth; state.normal = n;
+    }
+}
+
+/// The mouths of a tunnel pull you along too, and from outside its walls keep you out.
 void Racer::ride() {
     auto t = course.tunnelPath(state.distance()); if (!t || state.finished) return;
     float dx = state.position.x - t->x, up = state.position.y - t->floor;
@@ -70,10 +112,6 @@ void Racer::ride() {
     }
     if (!(fabs(dx) < Tunnel::half + 0.6f && up < Tunnel::headroom + 0.8f)) return;
     if (t->open > 0.5f && !state.airborne && !state.braking) state.velocity += RacerState::direction(state.heading) * (17 * max(0.f, 1 - state.speed() / 50) * dt);
-    if (!t->covered) return;
-    if (fabs(dx) > Tunnel::half) { state.position.x = t->x + (dx > 0 ? Tunnel::half : -Tunnel::half); if (state.velocity.x * dx > 0) state.velocity.x *= -0.2f; }
-    float ceiling = min(Tunnel::headroom - 1, Tunnel::shell(dx) - 0.9f);
-    if (up > ceiling) { state.position.y = t->floor + ceiling; state.velocity.y = min(0.f, state.velocity.y); }
 }
 
 /// How much further steering may turn the racer: all the way downhill, nothing once side-on to the hill.
@@ -81,36 +119,52 @@ float Racer::turnRoom() const { return state.steer * state.heading > 0 ? 1 - smo
 
 void Racer::ground(const Input &) {
     V3 n = state.normal; float ice = course.iciness(state.position.x, state.position.z), powder = course.powder(state.position.x, state.position.z); state.ice = ice;
-    V3 along = gravity - n * dot(gravity, n), v = state.velocity + along * (dot(along, state.velocity) > 0 ? handling.pull : 1) * dt;
+    V3 along = gravity - n * dot(gravity, n);
+    // In a tube, directions are measured across the wall, from the way the tube runs.
+    std::optional<Course::Wall> wall; if (state.tubed) wall = course.tubeWall(state.position);
+    V3 axis = wall ? normalize(wall->axis - n * dot(wall->axis, n)) : V3{0, 0, -1}, across = cross(axis, n); float runs = wall ? std::atan2(wall->axis.x, -wall->axis.z) : 0;
+    auto way = [&](V3 v) { return wall ? runs + std::atan2(dot(v, across), dot(v, axis)) : std::atan2(v.x, -v.z); };
+    // Speed presses the racer to the wall, so steering can carry them up and over.
+    float carve = wall ? smoothstep(9, 18, state.speed()) * fabs(state.steer) : 0; if (wall) along -= across * (dot(along, across) * 0.6f * carve);
+    float cliff = wall ? 0 : smoothstep(0.27f, 0.40f, 1 - n.y);       // too steep for edges to hold: slid down, whichever way the racer steers
+    V3 v = state.velocity + along * (dot(along, state.velocity) > 0 ? handling.pull : 1) * dt;
 
     // Steering turns the body; the edges then pull the velocity round to match.
     float speed = length(v), yaw = state.steer * lerp(2.1f, 1.25f, clamp(speed / 30, 0, 1)) * handling.turn;
     if (state.braking) yaw *= 1.45f;
-    yaw *= turnRoom();
+    yaw *= wall ? wallRoom(runs) : turnRoom();
     // On a slope the nose drops towards the fall line, so banks lead back into the valley.
-    float fallLine = std::atan2(along.x, -along.z), steepness = length(along.x, along.z);
-    yaw += std::sin(clamp(wrapAngle(fallLine - state.heading), -PI / 2, PI / 2)) * steepness * 0.20f * (1 - 0.5f * fabs(state.steer));
+    float fallLine = way(along), steepness = wall ? length(along) : length(along.x, along.z);
+    yaw += std::sin(clamp(wrapAngle(fallLine - state.heading), -PI / 2, PI / 2)) * steepness * 0.20f * (1 - 0.5f * fabs(state.steer) * (1 - cliff)) * (1 - 0.85f * carve);
     state.heading += yaw * dt;
-    if (speed > 1.5f) state.heading += wrapAngle(std::atan2(v.x, -v.z) - state.heading) * min(1.f, dt * lerp(2.6f, 0.7f, fabs(state.steer)));
+    if (speed > 1.5f) state.heading += wrapAngle(way(v) - state.heading) * min(1.f, dt * lerp(2.6f, 0.7f, fabs(state.steer)));
     state.heading = wrapAngle(state.heading);
 
-    V3 flat = RacerState::direction(state.heading), fwd = normalize(flat - n * dot(flat, n)), side = cross(fwd, n);
+    V3 flat = RacerState::direction(state.heading), fwd = wall ? axis * std::cos(state.heading - runs) + across * std::sin(state.heading - runs) : normalize(flat - n * dot(flat, n)), side = cross(fwd, n);
     float vf = dot(v, fwd), vs = dot(v, side), before = vs; state.slip = vs;
     // Edges hold a carve, not your weight: on a steep bank, or barely moving, you slip down sideways.
-    float hold = lerp(1, 0.25f, smoothstep(1.2f, 4, fabs(dot(along, side))) * (1 - 0.6f * fabs(state.steer))) * lerp(0.15f, 1, smoothstep(0, 7, speed));
-    vs *= std::exp(-lerp(4.6f, 0.85f, ice) * handling.grip * hold * dt);
+    float hold = lerp(1, 0.25f, smoothstep(1.2f, 4, fabs(dot(along, side))) * (1 - 0.6f * fabs(state.steer))) * lerp(0.15f, 1, smoothstep(0, 7, speed)) * (1 - 0.9f * cliff);
+    vs *= std::exp(-lerp(4.6f, wall ? 2.6f : 0.85f, ice) * handling.grip * hold * dt);
     if (vf > 0) vf = std::sqrt(vf * vf + 0.8f * (before * before - vs * vs));       // a clean carve keeps most of its speed
     v = fwd * vf + side * vs;
 
     float now = length(v);
     if (now > 0.01f) {
-        float decel = 9.81f * n.y * (lerp(0.035f, 0.012f, ice) + 0.16f * powder * handling.powder * smoothstep(1, 11, now));     // deep snow slows you, but never strands you
+        float decel = 9.81f * fabs(n.y) * (lerp(0.035f, 0.012f, ice) + 0.16f * powder * handling.powder * smoothstep(1, 11, now));     // deep snow slows you, but never strands you
         decel += (state.charging ? 0.0030f : 0.0037f) * handling.drag * now * now;
         if (state.braking) decel += lerp(7.5f, 2.2f, ice);
         v *= max(0.f, now - decel * dt) / now;
     }
     if (state.boost > 0 && !state.braking) v += fwd * (10 * max(0.f, 1 - now / 44)) * dt;
     if (state.paddling && now < paddleLimit) v += fwd * (6.5f * handling.paddle * (1 - now / paddleLimit)) * dt;
+    if (cliff > 0) { V3 up = normalize(V3{0, 1, 0} - n * n.y); float climb = dot(v, up); if (climb > 0) v -= up * (climb * min(1.f, 6 * cliff * dt)); }      // and it cannot be climbed
+    if (wall) {
+        if (!state.braking) v += fwd * (19 * max(0.f, 1 - length(v) / 50) * dt);      // the tube pulls you along
+        // Without steering the swing from side to side dies down, and the last stretch straightens everyone out for the way out.
+        auto soon = course.tunnelPath(state.distance() + 14); bool ending = !soon || !soon->covered; float settle = ending ? 5 : 1.4f * (1 - fabs(state.steer)), pace = length(v);
+        v -= across * (dot(v, across) * min(1.f, settle * dt)); float kept = length(v); if (kept > 0.1f) v *= pace / kept;
+        if (ending) state.heading = wrapAngle(state.heading - wrapAngle(state.heading - runs) * min(1.f, 5 * dt));
+    }
     state.velocity = v;
 }
 void Racer::air() {
@@ -133,7 +187,7 @@ void Racer::updateJump(const Input &input) {
 void Racer::leap(float charge) {
     if (!state.airborne || state.airTime < 0.12f) {
         float power = (3.4f + 3.4f * charge) * handling.jump * (state.superJump > 0 ? 1.55f : 1), vn = min(0.f, dot(state.velocity, state.normal));
-        state.velocity += -state.normal * vn + normalize(state.normal + V3{0, 1, 0}) * power;
+        state.velocity += -state.normal * vn + normalize(state.normal + V3{0, state.tubed ? max(0.f, state.normal.y) : 1, 0}) * power; if (state.tubed && state.normal.y < 0.7f) faceForwards();
         state.airborne = true; state.airTime = 0.12f; events.push_back({Event::jumped, charge});
     }
     state.charging = false; state.charge = 0;
@@ -283,7 +337,9 @@ RacerState Snapshot::state(const Snapshot &b, float t, const Course &c) const {
     s.steer = lerp(steer, b.steer, k); s.charge = lerp(charge, b.charge, k); s.slip = lerp(slip, b.slip, k);
     s.airborne = airborne; s.airTime = airTime; s.braking = braking; s.paddling = paddling; s.charging = charging; s.boost = boosting ? 1 : 0;
     s.trick = trick; s.trickProgress = trick == b.trick && b.trickProgress > trickProgress ? lerp(trickProgress, b.trickProgress, k) : trickProgress;
-    s.normal = c.surface(s.position.x, s.position.z).normal; return s;
+    if (auto w = c.tubeWall(s.position); w && w->depth < 0.16f && (w->depth > -0.35f || airborne)) { s.tubed = true; s.normal = w->normal; }
+    else s.normal = c.ground(s.position.x, s.position.z, s.position.y).normal;
+    return s;
 }
 std::optional<RacerState> GhostRun::at(float t, const Course &c) const {
     float f = max(0.f, t) * rate; size_t i = size_t(f); if (i + 1 >= samples.size()) return {};

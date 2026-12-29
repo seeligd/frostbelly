@@ -20,7 +20,7 @@ struct Ridge {
 struct Drop { float d, height; };
 struct Island { float d, u, radius, height; int trees; };
 struct Tunnel {
-    float start, end, side, offset; bool onRun; static constexpr float half = 4.4f, headroom = 6.4f, ridable = 4.2f, outside = 5.3f;
+    float start, end, side, offset; bool onRun; static constexpr float half = 4.4f, headroom = 6.4f, ridable = 4.2f, outside = 5.6f;
     static float shell(float dx) { return 2.5f + 4.52f * std::sqrt(std::max(0.f, 1 - dx * dx / 25.7f)); }
 };
 struct Landscape { V4 trees; V3 rock; float bare, crags; int peaks; float peakHeight; int style; };      // style: 0 snow, 1 overgrown city, 2 desert, 3 skate park
@@ -90,6 +90,11 @@ public:
     std::optional<TunnelPoint> tunnelPath(float d) const;
     std::optional<Surface> roof(float x, float z) const;
     std::optional<bool> inTube(V3 p) const;       // inside a tube, rather than on its roof or beside it; nothing where there is none
+    /// The inside of a covered tube as one smooth, closed surface; see Course.swift. `depth` is how far a point is beyond it.
+    struct Wall { float depth; V3 normal, axis; };
+    std::optional<Wall> tubeWall(V3 p) const;
+    /// Which way a racer faces. In a tube, headings are measured across its wall, so left stays left all the way round.
+    V3 facing(float heading, V3 up, V3 at, bool tubed) const;
     float iciness(float x, float z) const;
     float powder(float x, float z) const;
 

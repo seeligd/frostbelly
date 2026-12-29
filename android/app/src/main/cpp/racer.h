@@ -31,7 +31,7 @@ struct RacerState {
     V3 position, velocity; float heading = 0, steer = 0; V3 normal{0, 1, 0};
     bool airborne = false; float airTime = 0, charge = 0; bool charging = false, braking = false, paddling = false;
     float stun = 0, slip = 0, ice = 0, elapsed = 0; int fishCount = 0; bool finished = false;
-    float boost = 0, superJump = 0, magnet = 0; Flick trick = Flick::none; float trickProgress = 0; int combo = 0, tricks = 0; float falling = 0;
+    float boost = 0, superJump = 0, magnet = 0; Flick trick = Flick::none; float trickProgress = 0; int combo = 0, tricks = 0; float falling = 0; bool tubed = false;
     float speed() const { return length(velocity); }
     float distance() const { return -position.z; }
     static V3 direction(float h) { return {std::sin(h), 0, -std::cos(h)}; }
@@ -53,8 +53,8 @@ private:
     float stuck = 0, queueTime = 0, reward = 0; Flick queued = Flick::none; bool pressedInAir = false;
     struct { float time = 0; int tricks = 0; float boost = 0; } unsettled;
     void fall(); void ride(); void ground(const Input &); void air(); void updateJump(const Input &); void leap(float); void updateTricks(Flick);
-    void loseCombo(); void complete(Flick); void settleTricks(); void collectPowers(); void contact(); void collide(); void collectFish();
-    float turnRoom() const; float trickLength(Flick) const; bool hasAir(float) const; V3 mouth() const { return state.position + V3{0, 0.45f, 0}; }
+    void loseCombo(); void complete(Flick); void settleTricks(); void collectPowers(); void contact(); void enterOrLeaveTube(); void tubeContact(); void faceForwards(); float wallRoom(float runs) const; void collide(); void collectFish();
+    float turnRoom() const; float trickLength(Flick) const; bool hasAir(float) const; V3 mouth() const { return state.position + (state.tubed && !state.airborne ? state.normal : V3{0, 1, 0}) * 0.45f; }
 };
 
 /// Drives the title-screen demo and proves in tests that courses can be finished. `route` is a Branch style, or -1.

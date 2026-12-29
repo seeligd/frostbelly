@@ -22,15 +22,19 @@ struct Puppet {
         func ease(_ rate: Float) -> Float { 1 - exp(-rate * dt) }
         let flying: Float = s.airborne && s.airTime > 0.1 ? 1 : 0
         airPose += (flying - airPose) * ease(flying > 0 ? 7 : 14)
-        bodyUp = simd_normalize(simd_mix(bodyUp, flying > 0 ? V3(0, 1, 0) : s.normal, V3(repeating: ease(flying > 0 ? 2.5 : 16))))
+        // Upside down out of a tube, the body rolls over quickly enough to land on its belly.
+        let goal = flying > 0 ? V3(0, 1, 0) : s.normal, off = acos(clamp(simd_dot(bodyUp, goal), -1, 1))
+        if off > 0.001 {
+            let turn = simd_cross(bodyUp, goal), axis = simd_length(turn) > 0.02 ? simd_normalize(turn) : RacerState.direction(s.heading)
+            bodyUp = simd_normalize(simd_quatf(angle: off * ease(flying > 0 ? 2.5 + 3 * smoothstep(0.5, 1.6, off) : 16), axis: axis).act(bodyUp))
+        }
         let climb = atan2(s.velocity.y, max(2, simd_length(SIMD2(s.velocity.x, s.velocity.z))))
         bodyPitch += ((flying > 0 ? clamp(climb * 0.8 + 0.12, -0.7, 0.6) : 0) - bodyPitch) * ease(6)
         lean += (s.steer * (0.20 + 0.40 * smoothstep(4, 22, s.speed)) - lean) * ease(10)
         squash += ((s.charging ? s.charge * 0.75 : 0) - squash) * ease(s.charging ? 14 : 7)
         spin = max(0, spin - dt * 1.5)
 
-        let heading = RacerState.direction(s.heading)
-        let fwd = simd_normalize(heading - bodyUp * simd_dot(heading, bodyUp)), right = simd_cross(fwd, bodyUp)
+        let fwd = course.facing(s.heading, up: bodyUp, at: s.position, tubed: s.tubed && !s.airborne), right = simd_cross(fwd, bodyUp)
         let whirl = spin * spin * 2 * Float.pi
         // `show` rises and falls through a signature move; it drives the limbs and the yuzu.
         var flip = M4.identity, show: Float = 0
@@ -50,7 +54,7 @@ struct Puppet {
                 }
             }
         }
-        let frame = M4.basis(x: right, y: bodyUp, z: -fwd, origin: s.position + V3(0, -0.035, 0))
+        let frame = M4.basis(x: right, y: bodyUp, z: -fwd, origin: s.position - bodyUp * 0.035)
         let still = M4.rotate(bodyPitch * (character == .walrus ? 1 - show : 1), V3(1, 0, 0)) * M4.rotate(-lean, V3(0, 0, 1)) * M4.rotate(whirl, V3(0, 1, 0))
         let stretch = M4.scale(V3(1 + squash * 0.13, 1 - squash * 0.24, 1 + squash * 0.05)), centre = V3(0, 0.38, 0)
         let root = frame * M4.pivot(centre, flip * still) * stretch

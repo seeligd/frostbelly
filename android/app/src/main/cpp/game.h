@@ -49,7 +49,7 @@ private:
     struct { float turn = 0, lift = 0.2f, zoom = 1, follow = 1, rest = 0, spin = 0; bool held = false, moved = false; } orbit;
     const std::vector<Rig> &rigs; Controls &controls; Audio &audio; Store &store; std::optional<Racer> racer; RacerState previous; SceneFrame scene; Particles particles;
     float accumulator = 0, countdown = 3, clock = 0, finishClock = 0, wide = 0, shake = 0, fov = 1.05f, runClock = 0, hudClock = 0, messageClock = 0;
-    V3 cameraPos, cameraDir{0, 0, -1}; bool cameraReady = false; bool tubed = false;       // whether the racer went into the last tube, or over it
+    V3 cameraPos, cameraDir{0, 0, -1}; bool cameraReady = false; bool tubed = false; float roll = 0;       // whether the racer went into the last tube, or over it
     Puppet puppet, ghostPuppet; std::optional<GhostRun> ghost; GhostRun recording{0}; Flick lastTrick = Flick::none; std::optional<V3> lastTrail; int route = 0; std::optional<V2> ghostPlace;
 
     void reset(); void finish(); void say(std::string s) { message = std::move(s); messageClock = 0.75f; messages++; } void buzz(float k) { haptic = std::max(haptic, k); }

@@ -207,6 +207,8 @@ enum SkatePark {
     /// Bulbs on a wire from one side to the other.
     private static func lights(_ course: Course, _ d: Float, _ m: inout MeshData) {
         let cx = course.center(d), w = course.halfWidth(d) + 5, skew = (h(Int(d), 1, 72) - 0.5) * 12
+        // No post through a tube.
+        for s in [Float(-1), 1] { if let t = course.tunnelPath(d - s * skew), abs(cx + s * w - t.x) < 7 { return } }
         func end(_ s: Float) -> V3 { let x = cx + s * w, z = -d + s * skew, foot = V3(x, course.surface(x: x, z: z).height, z), top = foot + V3(0, max(5, course.surface(x: cx, z: z).height + 12.5 - foot.y), 0); rod(&m, [foot - V3(0, 0.6, 0), top], 0.11, dark); return top }
         let a = end(-1), b = end(1), p = (0...18).map { i -> V3 in let t = Float(i) / 18; return simd_mix(a, b, V3(repeating: t)) - V3(0, 2.6 * 4 * t * (1 - t), 0) }
         rod(&m, p, 0.025, dark, sides: 3); for i in 1..<18 { let c = V4(i % 2 == 0 ? warm.xyz : glow[i / 2 % 5], 0); rod(&m, [p[i], p[i] - V3(0, 0.12, 0)], 0.05, dark, sides: 4); Desert.ball(&m, p[i] - V3(0, 0.27, 0), V3(0.15, 0.19, 0.15), c, rows: 4, around: 6, gloss: 255) }

@@ -41,7 +41,8 @@ public struct Snapshot: Sendable, Equatable {
         s.steer = lerp(steer, b.steer, k); s.charge = lerp(charge, b.charge, k); s.slip = lerp(slip, b.slip, k)
         s.airborne = airborne; s.airTime = airTime; s.braking = braking; s.paddling = paddling; s.charging = charging; s.boost = boosting ? 1 : 0
         s.trick = trick; s.trickProgress = trick == b.trick && b.trickProgress > trickProgress ? lerp(trickProgress, b.trickProgress, k) : trickProgress
-        s.normal = course.surface(x: s.position.x, z: s.position.z).normal
+        if let w = course.tubeWall(s.position), w.depth < 0.16, w.depth > -0.35 || airborne { s.tubed = true; s.normal = w.normal }
+        else { s.normal = course.ground(x: s.position.x, z: s.position.z, y: s.position.y).normal }
         return s
     }
 }
