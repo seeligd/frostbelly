@@ -19,13 +19,13 @@ std::vector<CourseSpec> CourseSpec::read(Reader &reader) {
         CourseSpec s; s.id = r.s(); s.name = r.s(); s.level = r.s(); s.recordKey = r.s(); s.sky = Sky(r.i()); s.length = r.f(); s.seed = r.i(); s.treeDensity = r.f(); s.sideSlope = r.f();
         s.sections = r.list([](Reader &r) { Section k; k.d = r.f(); k.slope = r.f(); k.center = r.f(); k.half = r.f(); k.wall = r.f(); k.moguls = r.f(); return k; });
         s.kickers = kickersOf(r); s.ice = iceOf(r); s.fish = fishOf(r); s.rocks = pointsOf(r); s.trees = pointsOf(r); s.powers = powersOf(r); s.pits = pitsOf(r);
-        bool has = r.i(); Tunnel t; t.start = r.f(); t.end = r.f(); t.side = r.f(); t.offset = r.f(); if (has) s.tunnel = t;
+        s.tunnels = r.list([](Reader &r) { Tunnel t; t.start = r.f(); t.end = r.f(); t.side = r.f(); t.offset = r.f(); t.onRun = r.i(); return t; });
         s.arches = r.list([](Reader &r) { return r.f(); }); s.spires = pointsOf(r); s.ribbons = ribbonsOf(r);
         s.ridges = r.list([](Reader &r) { Ridge k; k.start = r.f(); k.end = r.f(); k.half = r.f(); k.height = r.f(); k.ramp = r.f(); return k; });
         s.drops = r.list([](Reader &r) { Drop k; k.d = r.f(); k.height = r.f(); return k; });
         s.islands = r.list([](Reader &r) { Island k; k.d = r.f(); k.u = r.f(); k.radius = r.f(); k.height = r.f(); k.trees = r.i(); return k; });
         s.cabins = pairsOf(r); s.snowmen = pairsOf(r); s.ruins = r.list([](Reader &r) { Ruin k; k.d = r.f(); k.side = r.f(); k.away = r.f(); k.length = r.f(); k.floors = r.i(); return k; });
-        auto &l = s.landscape; l.trees = r.v4(); l.rock = r.v3(); l.bare = r.f(); l.crags = r.f(); l.peaks = r.i(); l.peakHeight = r.f(); l.overgrown = r.i();
+        auto &l = s.landscape; l.trees = r.v4(); l.rock = r.v3(); l.bare = r.f(); l.crags = r.f(); l.peaks = r.i(); l.peakHeight = r.f(); l.style = r.i();
         s.branches = r.list([](Reader &r) {
             Branch b; b.name = r.s(); b.style = Style(r.i()); b.start = r.f(); b.end = r.f(); b.join = r.f(); b.wall = r.f();
             b.path = r.list([](Reader &r) { PathNode n; n.d = r.f(); n.x = r.f(); n.width = r.f(); return n; });
@@ -105,6 +105,7 @@ Surface Course::surface(float x, float z) const {
 }
 Surface Course::ground(float x, float z, float y) const {
     for (auto &k : decks) if (auto s = k.surface(x, z); s && y > s->height - 0.9f) return *s;
+    if (auto s = roof(x, z); s && y > s->height - 0.5f) return *s;
     return surface(x, z);
 }
 std::optional<float> Course::pitRim(float x, float z) const {
@@ -113,11 +114,22 @@ std::optional<float> Course::pitRim(float x, float z) const {
     return rawHeight(x, -z, false);
 }
 std::optional<TunnelPoint> Course::tunnelPath(float d) const {
-    if (!spec.tunnel || d <= spec.tunnel->start || d >= spec.tunnel->end) return {};
-    auto &t = *spec.tunnel; float k = (d - t.start) / (t.end - t.start); V4 f = frame(d); float mouth = lerp(halfWidth(t.start), halfWidth(t.end), k) * 0.55f;
+    const Tunnel *at = nullptr; for (auto &t : spec.tunnels) if (d > t.start && d < t.end) { at = &t; break; }
+    if (!at) return {};
+    auto &t = *at; float k = (d - t.start) / (t.end - t.start); V4 f = frame(d); float mouth = lerp(halfWidth(t.start), halfWidth(t.end), k) * 0.55f;
+    float i = clamp(d + startMargin, 0, float(profile.size() - 2)); int n = int(i); float floor = lerp(profile[n], profile[n + 1], i - float(n)) - 0.3f;
+    if (t.onRun) return TunnelPoint{f.x + t.offset, floor, smoothstep(t.start, t.start + 9, d) * (1 - smoothstep(t.end - 9, t.end, d)), d > t.start + 9 && d < t.end - 9, true};
     float away = lerp(mouth, t.offset, smoothstep(0, 0.35f, k) * (1 - smoothstep(0.65f, 1, k)));
-    float i = clamp(d + startMargin, 0, float(profile.size() - 2)); int n = int(i);
-    return TunnelPoint{f.x + t.side * away, lerp(profile[n], profile[n + 1], i - float(n)) - 0.3f, smoothstep(0, 0.10f, k) * (1 - smoothstep(0.90f, 1, k)), away > f.y + 4.5f};
+    return TunnelPoint{f.x + t.side * away, floor, smoothstep(0, 0.10f, k) * (1 - smoothstep(0.90f, 1, k)), away > f.y + 4.5f, false};
+}
+std::optional<Surface> Course::roof(float x, float z) const {
+    auto t = tunnelPath(-z); if (!t || !t->covered || fabs(x - t->x) >= Tunnel::ridable) return {};
+    auto next = tunnelPath(-z + 1); if (!next) return {};
+    float dx = x - t->x, up = Tunnel::shell(dx); return Surface{t->floor + up, normalize(V3{0.795f * dx / (up - 2.5f), 1, next->floor - t->floor}), true};
+}
+std::optional<bool> Course::inTube(V3 p) const {
+    auto t = tunnelPath(-p.z); if (!t || !t->covered) return {};
+    float dx = p.x - t->x; return fabs(dx) <= Tunnel::half + 0.3f && p.y - t->floor < Tunnel::shell(dx) - 0.5f;
 }
 float Course::iciness(float x, float z) const {
     int c = int(clamp((x - minX) / spacing + 0.5f, 0, float(columns - 1))), r = int(clamp((startMargin - z) / spacing + 0.5f, 0, float(rows - 1)));
@@ -193,6 +205,7 @@ void Course::buildDecks() {
 }
 float Course::rideHeight(float x, float d) const {
     for (auto &k : decks) if (auto s = k.surface(x, -d)) return s->height;
+    if (auto r = roof(x, -d)) return r->height;
     if (auto rim = pitRim(x, -d)) return *rim;
     return surface(x, -d).height;
 }
@@ -253,7 +266,13 @@ void Course::buildSurface() {
     parallel(rows, [&](int r) { for (int c = 0; c < columns; c++) heights[size_t(r) * columns + c] = surface(minX + float(c) * spacing, startMargin - float(r) * spacing).height; });
 }
 
+bool Course::oasis(float x, float d) const {
+    if (spec.landscape.style != 2) return false;
+    for (V2 o : {V2{0, 0}, V2{5, 0}, V2{-5, 0}, V2{0, 5}, V2{0, -5}}) if (iciness(x + o.x, -d - o.y) > 0.4f) return true;
+    return false;
+}
 void Course::place(Look look, float x, float d, float size, float variant) {
+    if (look <= Look::snag && oasis(x, d)) look = Look::spruce;       // palms grow by the water
     Kind kind = look <= Look::snag ? Kind::tree : look == Look::spire ? Kind::ice : Kind::rock; float radius, height;
     switch (look) {
         case Look::fir: case Look::spruce: case Look::birch: case Look::snag: radius = 0.28f + size * 0.035f; height = size; break;
@@ -301,7 +320,7 @@ void Course::placeObjects() {
         if (skip) continue;
         float grove = noise::value(x / 26, d / 26, 13);
         // The woods thicken away from the run, where nobody has to dodge them.
-        float density = spec.treeDensity * smoothstep(3, 22, away) * smoothstep(0.22f - 0.12f * smoothstep(12, 30, away), 0.62f - 0.2f * smoothstep(12, 30, away), grove) + 0.05f;
+        float density = spec.treeDensity * smoothstep(3, 22, away) * smoothstep(0.22f - 0.12f * smoothstep(12, 30, away), 0.62f - 0.2f * smoothstep(12, 30, away), grove) + 0.05f + (oasis(x, d) ? 0.35f : 0);
         float roll = hash(i, j, 14), v = hash(i, j, 15);
         if (roll < density) place(species(noise::value(x / 38, d / 38, spec.seed + 60) * 0.55f + hash(i, j, 18) * 0.45f), x, d, 5 + 7.5f * v * lerp(0.6f, 1, smoothstep(4, 25, away)), v);
         else if (roll > 0.982f - 0.02f * smoothstep(10, 24, away)) {

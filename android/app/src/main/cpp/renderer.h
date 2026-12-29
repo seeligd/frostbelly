@@ -20,7 +20,7 @@ private:
 
 /// Models shared by every course.
 struct Models {
-    Geometry geometry; std::vector<Rig> rigs; Mesh bodies[3], pelts[3], scenery[2][lookCount][3], shrub[2], fish, powers[3], flags[2], spire[2], ribbon;      // [1] is for the overgrown city
+    Geometry geometry; std::vector<Rig> rigs; Mesh bodies[3], pelts[3], scenery[styleCount][lookCount][3], shrub[styleCount], fish, powers[3], flags[2], spire[styleCount], ribbon;      // one set for each style of landscape
     Models(Gpu &, AAssetManager *);
 };
 

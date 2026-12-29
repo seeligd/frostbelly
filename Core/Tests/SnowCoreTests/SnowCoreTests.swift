@@ -227,8 +227,7 @@ final class SnowCoreTests: XCTestCase {
     }
 
     func testTunnelIsARealShortcut() {
-        for c in Self.courses {
-            guard let t = c.spec.tunnel else { continue }
+        for c in Self.courses { for t in c.spec.tunnels where !t.onRun {
             func section(_ pilot: Autopilot) -> (time: Float, covered: Int) {
                 var r = Racer(course: c), start: Float = 0, covered = 0
                 while r.state.distance < t.end + 20, r.state.elapsed < 150 {
@@ -241,7 +240,7 @@ final class SnowCoreTests: XCTestCase {
             let run = section(Autopilot()), sled = section(Autopilot(takesTunnel: true))
             print("\(c.spec.name) tunnel: run \(run.time)s, tunnel \(sled.time)s, inside \(sled.covered) steps")
             XCTAssertGreaterThan(sled.covered, 200, c.spec.name); XCTAssertLessThan(sled.time, run.time - 0.5, c.spec.name)
-        }
+        } }
     }
 
     func testMagnetReelsFishIn() {
@@ -295,7 +294,7 @@ final class SnowCoreTests: XCTestCase {
             let d: Float = 300, x = c.center(d) + side * (c.halfWidth(d) + 4)
             var r = Racer(course: c, handling: .penguin); r.debugPlace(x: x, d: d, y: c.surface(x: x, z: -d).height, speed: 15)
             var most: Float = 0
-            for _ in 0..<360 { r.step(RacerInput(steer: steer)); if r.events.contains(where: { if case .hitTree = $0 { true } else { false } }) { break }; most = max(most, abs(r.state.heading)) }
+            for _ in 0..<360 { r.step(RacerInput(steer: steer)); if r.events.contains(where: { switch $0 { case .hitTree, .hitRock: true; default: false } }) { break }; most = max(most, abs(r.state.heading)) }
             XCTAssertLessThan(most, 1.8, c.spec.name)
         } } }
     }

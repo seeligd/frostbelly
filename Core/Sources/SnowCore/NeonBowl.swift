@@ -1,0 +1,60 @@
+import simd
+
+extension Courses {
+    /// A skate park as big as a mountain: seven tubes, big ramps in front of them that throw you onto their roofs, stairs and half-pipes.
+    public static let neonBowl = CourseSpec(
+        id: "neon-bowl", name: "Neon Bowl", level: "Hard", sky: .neon, length: 1900, seed: 523,
+        sections: [
+            CourseSection(-40, slope: 0.12, center: 0, width: 15), CourseSection(15, slope: 0.34, center: 0, width: 15, wall: 0.05),
+            CourseSection(130, slope: 0.39, center: 0, width: 15, wall: 0.06), CourseSection(240, slope: 0.39, center: 0, width: 15, wall: 0.06),
+            CourseSection(300, slope: 0.40, center: 9, width: 10.5, wall: 0.10), CourseSection(370, slope: 0.40, center: -9, width: 10, wall: 0.11),
+            CourseSection(440, slope: 0.40, center: 0, width: 13, wall: 0.07), CourseSection(540, slope: 0.38, center: -8, width: 13, wall: 0.06, moguls: 0.3),
+            CourseSection(650, slope: 0.40, center: 6, width: 13, wall: 0.06, moguls: 0.2), CourseSection(735, slope: 0.40, center: 0, width: 18, wall: 0.06),
+            CourseSection(860, slope: 0.41, center: 0, width: 16, wall: 0.06), CourseSection(1000, slope: 0.38, center: 0, width: 17, wall: 0.06),
+            CourseSection(1100, slope: 0.40, center: 0, width: 13, wall: 0.06), CourseSection(1270, slope: 0.40, center: 0, width: 13, wall: 0.07),
+            CourseSection(1390, slope: 0.40, center: 0, width: 13, wall: 0.06), CourseSection(1480, slope: 0.38, center: 0, width: 17, wall: 0.06),
+            CourseSection(1560, slope: 0.40, center: -8, width: 12, wall: 0.08), CourseSection(1660, slope: 0.41, center: 8, width: 12, wall: 0.08),
+            CourseSection(1760, slope: 0.42, center: 0, width: 15, wall: 0.06), CourseSection(1870, slope: 0.36, center: 0, width: 17, wall: 0.05),
+            CourseSection(1935, slope: 0.02, center: 0, width: 24, wall: 0.04), CourseSection(2060, slope: -0.10, center: 0, width: 26, wall: 0.04),
+        ],
+        kickers: [Kicker(d: 88, u: 0, width: 9, length: 12, height: 2.0), Kicker(d: 262, u: 0, width: 9, length: 12, height: 2.2), Kicker(d: 335, u: 0, width: 8, length: 11, height: 1.7), Kicker(d: 425, u: 0, width: 10, length: 13, height: 2.4),
+                  Kicker(d: 610, u: 0, width: 10, length: 12, height: 2.2), Kicker(d: 672, u: 0, width: 10, length: 12, height: 2.2), Kicker(d: 768, u: 7, width: 8, length: 12, height: 2.1), Kicker(d: 820, u: 7, width: 8, length: 12, height: 2.3),
+                  Kicker(d: 883, u: 0, width: 5, length: 21, height: 4.9), Kicker(d: 1078, u: 0, width: 11, length: 13, height: 2.3), Kicker(d: 1262, u: 0, width: 10, length: 13, height: 2.3), Kicker(d: 1318, u: 0, width: 5, length: 21, height: 4.9),
+                  Kicker(d: 1504, u: -5, width: 8, length: 13, height: 2.5), Kicker(d: 1585, u: 0, width: 9, length: 12, height: 2.1), Kicker(d: 1640, u: 0, width: 9, length: 12, height: 2.2), Kicker(d: 1695, u: 0, width: 9, length: 12, height: 2.2), Kicker(d: 1812, u: 0, width: 14, length: 17, height: 3.3)],
+        ice: [],
+        fish: [
+            FishLine(d: 45, u: 0, count: 6), FishLine(d: 86, u: 0, count: 6, spacing: 5, lift: 2.3), FishLine(d: 145, u: 0, count: 9, spacing: 9, tunnel: true), FishLine(d: 260, u: 0, count: 6, spacing: 6, lift: 2.7), FishLine(d: 305, u: 0, count: 5, spacing: 5),
+            FishLine(d: 333, u: 0, count: 5, spacing: 5, lift: 2.0), FishLine(d: 378, u: -3, count: 6, drift: 5), FishLine(d: 423, u: 0, count: 7, spacing: 6, lift: 3.0), FishLine(d: 535, u: 0, count: 10, spacing: 13, tunnel: true), FishLine(d: 510, u: -3, count: 9, spacing: 7, drift: 6),
+            FishLine(d: 608, u: 0, count: 6, spacing: 6, lift: 2.6), FishLine(d: 670, u: 0, count: 6, spacing: 6, lift: 2.6), FishLine(d: 748, u: 0, count: 9, spacing: 9, tunnel: true), FishLine(d: 766, u: 7, count: 6, spacing: 5, lift: 2.5), FishLine(d: 818, u: 7, count: 6, spacing: 5, lift: 2.7),
+            FishLine(d: 900, u: 0, count: 10, spacing: 8), FishLine(d: 1010, u: -3, count: 6, drift: 5), FishLine(d: 1076, u: 0, count: 6, spacing: 6, lift: 2.8), FishLine(d: 1132, u: 0, count: 9, spacing: 8, tunnel: true),
+            FishLine(d: 1260, u: 0, count: 6, spacing: 6, lift: 2.8), FishLine(d: 1335, u: 0, count: 9, spacing: 8), FishLine(d: 1505, u: 5, count: 5, spacing: 4), FishLine(d: 1545, u: 3, count: 6, drift: -5), FishLine(d: 1583, u: 0, count: 6, spacing: 5, lift: 2.5),
+            FishLine(d: 1592, u: 0, count: 10, spacing: 15, tunnel: true), FishLine(d: 1638, u: 0, count: 6, spacing: 5, lift: 2.6), FishLine(d: 1693, u: 0, count: 6, spacing: 5, lift: 2.6), FishLine(d: 1755, u: -3, count: 7, drift: 6), FishLine(d: 1810, u: 0, count: 8, spacing: 6, lift: 3.9), FishLine(d: 1880, u: 0, count: 4),
+        ],
+        rocks: [SIMD3(120, 9, 1.3), SIMD3(285, -7, 1.2), SIMD3(480, -8.5, 1.3), SIMD3(590, -8, 1.3), SIMD3(855, -10, 1.4), SIMD3(1030, -12, 1.4), SIMD3(1245, 8, 1.3), SIMD3(1530, 8, 1.3), SIMD3(1620, 7.5, 1.2), SIMD3(1735, -8, 1.3)],
+        trees: [], treeDensity: 0.30,
+        powers: [(.speed, 60, 4), (.jump, 240, 0), (.magnet, 400, 0), (.magnet, 580, 0), (.magnet, 725, 4), (.speed, 850, 0), (.magnet, 1240, 0), (.jump, 1290, 0), (.jump, 1480, -4), (.magnet, 1565, 0), (.speed, 1720, 0), (.jump, 1790, 0)],
+        sideSlope: 0.8,
+        pits: [Pit(d: 1505, length: 17, bridge: (u: 5, half: 2.6), sag: -0.2)],
+        tunnels: [Tunnel(128, 232, onRun: 0), Tunnel(start: 455, end: 705, side: 1, offset: 25), Tunnel(738, 838, onRun: -6.5), Tunnel(882, 990, onRun: 0), Tunnel(1120, 1220, onRun: 0), Tunnel(1317, 1425, onRun: 0), Tunnel(start: 1535, end: 1785, side: -1, offset: 21)],
+        arches: [30, 725, 1008, 1475, 1850], spires: [SIMD3(110, -9, 3.4), SIMD3(560, 9, 3.4), SIMD3(700, -11.5, 3.6), SIMD3(1040, 13, 3.4), SIMD3(1745, 9, 3.4)],
+        branches: [
+            Branch("Bowl Garden", style: .fish, start: 1015, end: 1465, join: 105, wall: 0.08,
+                   path: [Branch.Node(1015, x: 42, width: 12), Branch.Node(1150, x: 46, width: 13), Branch.Node(1240, x: 40, width: 9), Branch.Node(1340, x: 46, width: 13), Branch.Node(1465, x: 42, width: 12)],
+                   kickers: [Kicker(d: 1185, u: 0, width: 9, length: 11, height: 1.8), Kicker(d: 1300, u: 0, width: 9, length: 11, height: 1.8)],
+                   fish: [FishLine(d: 1112, u: -5, count: 13, drift: 9), FishLine(d: 1183, u: 0, count: 6, spacing: 5, lift: 2.2), FishLine(d: 1222, u: 4, count: 13, drift: -8), FishLine(d: 1298, u: 0, count: 6, spacing: 5, lift: 2.2), FishLine(d: 1332, u: 5, count: 11, drift: -10)],
+                   powers: [(.magnet, 1140, 0), (.magnet, 1280, 0)]),
+            Branch("Mega Ramp", style: .fast, start: 1015, end: 1465, join: 105, wall: 0.12,
+                   path: [Branch.Node(1015, x: -42, width: 9), Branch.Node(1200, x: -44, width: 8), Branch.Node(1465, x: -42, width: 9)],
+                   kickers: [Kicker(d: 1330, u: 0, width: 9, length: 15, height: 1.8)],
+                   ribbons: [IceRibbon(1095, 1310, cover: 0.9), IceRibbon(1345, 1440, cover: 0.9)], fish: [FishLine(d: 1130, u: 0, count: 5), FishLine(d: 1230, u: 0, count: 6), FishLine(d: 1328, u: 0, count: 6, spacing: 6, lift: 2.5)],
+                   powers: [(.speed, 1085, 0), (.speed, 1130, 0), (.speed, 1175, 0), (.speed, 1220, 0), (.speed, 1265, 0), (.speed, 1310, 0), (.speed, 1355, 0), (.speed, 1400, 0)]),
+        ],
+        drops: [Drop(512, 1.3), Drop(535, 1.3), Drop(558, 1.3)],
+        cabins: [SIMD2(20, -26), SIMD2(705, -25), SIMD2(1000, 27), SIMD2(1885, 26)], snowmen: [SIMD2(40, 18), SIMD2(255, -18), SIMD2(730, 21), SIMD2(1005, -20), SIMD2(1478, 20), SIMD2(1830, -20)],
+        ruins: [
+            Ruin(60, side: -1, away: 7, length: 20, floors: 2), Ruin(100, side: 1, away: 6, length: 24, floors: 3), Ruin(180, side: -1, away: 5, length: 24, floors: 3), Ruin(322, side: 1, away: 5, length: 16, floors: 2), Ruin(390, side: -1, away: 5, length: 20, floors: 3),
+            Ruin(560, side: -1, away: 5, length: 24, floors: 2), Ruin(750, side: 1, away: 6, length: 24, floors: 3), Ruin(840, side: -1, away: 6, length: 24, floors: 2), Ruin(930, side: 1, away: 6, length: 24, floors: 3),
+            Ruin(1500, side: 1, away: 5, length: 24, floors: 2), Ruin(1590, side: 1, away: 6, length: 24, floors: 3), Ruin(1690, side: 1, away: 6, length: 20, floors: 2), Ruin(1800, side: 1, away: 6, length: 24, floors: 3),
+        ],
+        landscape: Landscape(trees: SIMD4(0.45, 0.25, 0.30, 0), rock: SIMD3(0.26, 0.25, 0.30), bare: 0.5, crags: 0, style: .park))
+}

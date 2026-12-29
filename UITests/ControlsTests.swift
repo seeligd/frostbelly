@@ -109,7 +109,7 @@ final class ControlsTests: XCTestCase {
     func testChoosingACourseLoadsIt() {
         let app = XCUIApplication(); app.launchArguments = ["-seenTutorial", "YES"]; XCUIDevice.shared.orientation = .landscapeLeft; app.launch()        // `-course` would override the choice
         XCTAssertTrue(app.buttons["course"].waitForExistence(timeout: 20)); let before = app.buttons["course"].label; app.buttons["course"].tap()
-        let names = ["Powder Meadow (Easy)", "Silver River (Easy)", "First Light (Medium)", "Lantern Lakes (Medium)", "The Long Way Down (Medium)", "Blue Ice Canyon (Hard)", "Split Peak (Hard)", "Lost City (Hard)", "Aurora Plunge (Expert)", "Razorback Ridge (Expert)"]
+        let names = ["Powder Meadow (Easy)", "Silver River (Easy)", "First Light (Medium)", "Lantern Lakes (Medium)", "The Long Way Down (Medium)", "Mirage Canyon (Medium)", "Blue Ice Canyon (Hard)", "Split Peak (Hard)", "Lost City (Hard)", "Neon Bowl (Hard)", "Aurora Plunge (Expert)", "Razorback Ridge (Expert)"]
         XCTAssertTrue(app.buttons[names[0]].waitForExistence(timeout: 5)); shot("menu")
         let screen = app.windows.firstMatch.frame, height = app.buttons[names[0]].frame.height
         for n in names {

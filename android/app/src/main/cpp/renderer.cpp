@@ -32,10 +32,8 @@ void Geometry::upload(Gpu &g) {
 Models::Models(Gpu &g, AAssetManager *m) {
     auto file = asset(m, "models.bin"); Reader r(file.data(), file.size()); geometry.v.reserve(file.size()); geometry.i.reserve(file.size() / 2);
     for (int c = 0; c < 3; c++) { rigs.push_back(Rig::read(r)); bodies[c] = geometry.read(r); pelts[c] = geometry.read(r); }
-    for (auto &l : scenery[0]) for (auto &x : l) x = geometry.read(r);
-    for (Mesh *x : {&shrub[0], &fish, &powers[0], &powers[1], &powers[2], &flags[0], &flags[1], &spire[0]}) *x = geometry.read(r);
-    for (auto &l : scenery[1]) for (auto &x : l) x = geometry.read(r);
-    shrub[1] = geometry.read(r); spire[1] = geometry.read(r);
+    for (Mesh *x : {&fish, &powers[0], &powers[1], &powers[2], &flags[0], &flags[1]}) *x = geometry.read(r);
+    for (int s = 0; s < styleCount; s++) { for (auto &l : scenery[s]) for (auto &x : l) x = geometry.read(r); shrub[s] = geometry.read(r); spire[s] = geometry.read(r); }
     MeshData s; for (uint32_t k = 0; k < 8; k++) { uint32_t a = k * 2; for (uint32_t i : {a, a + 1, a + 2, a + 2, a + 1, a + 3, a, a + 2, a + 1, a + 2, a + 3, a + 1}) s.indices.push_back(i); }       // the scarf's two sides
     ribbon = geometry.add(s); geometry.upload(g);
 }
@@ -43,7 +41,7 @@ Models::Models(Gpu &g, AAssetManager *m) {
 // MARK: World
 
 World::World(Renderer &r, AAssetManager *assets, const Course &c) : gpu(r.g), course(c), theme(c.spec.sky) {
-    auto file = asset(assets, c.spec.id + ".bin"); Reader in(file.data(), file.size()); paint = geometry.read(in); gates[0] = geometry.read(in); gates[1] = geometry.read(in); Mesh far = geometry.read(in); peaks = c.spec.landscape.overgrown ? far : geometry.add(mountains(c.spec.landscape));
+    auto file = asset(assets, c.spec.id + ".bin"); Reader in(file.data(), file.size()); paint = geometry.read(in); gates[0] = geometry.read(in); gates[1] = geometry.read(in); Mesh far = geometry.read(in); peaks = c.spec.landscape.style ? far : geometry.add(mountains(c.spec.landscape));
     for (auto *l : {&structures, &details, &towers}) *l = in.list([&](Reader &r) { return geometry.read(r); }); geometry.upload(gpu);
     Loader load(gpu); uint32_t w = Course::columns, h = uint32_t(c.rows); constexpr auto S = VK_IMAGE_USAGE_SAMPLED_BIT, T = VK_IMAGE_USAGE_TRANSFER_DST_BIT;
     height = gpu.image(VK_FORMAT_R32_SFLOAT, w, h, S | T); load.fill(height, c.heights.data(), c.heights.size() * 4); auto m = masks(); mask = gpu.image(VK_FORMAT_R8G8B8A8_UNORM, w, h, S | T); load.fill(mask, m.data(), m.size());
@@ -109,10 +107,10 @@ void World::buildProps() {
     }
     int total = int((course.length() + Course::startMargin + Course::endMargin) / rowSize) + 1; auto row = [&](float z) { return size_t(min(total - 1, max(0, int((Course::startMargin - z) / rowSize)))); };
     rows.resize(size_t(total)); shrubs.resize(size_t(total)); for (auto &o : course.obstacles) if (o.look != Look::hidden) rows[row(o.position.z)].push_back(o);
-    const bool wild = course.spec.landscape.overgrown;
-    for (int j = 0; j < int((course.length() + 100) / 2.4f); j++) for (int k = 0; k < 90; k++) if (noise::hash(k, j, 101) > (wild ? 0.42f : 0.86f)) {
+    const int style = course.spec.landscape.style; const bool wild = style == 1; const float thin[] = {0.86f, 0.42f, 0.88f, 0.80f}, bald[] = {0.46f, 0.18f, 0.42f, 0.42f};
+    for (int j = 0; j < int((course.length() + 100) / 2.4f); j++) for (int k = 0; k < 90; k++) if (noise::hash(k, j, 101) > thin[style]) {
         float x = -108 + (float(k) + noise::hash(k, j, 102)) * 2.4f, d = -20 + (float(j) + noise::hash(k, j, 103)) * 2.4f, away = course.outside(x, d);
-        if (!(away > 1.2f && away < 26 && noise::value(x / 14, d / 14, 104) > (wild ? 0.18f : 0.46f) && course.iciness(x, -d) < 0.2f)) continue;
+        if (!(away > 1.2f && away < 26 && noise::value(x / 14, d / 14, 104) > bald[style] && course.iciness(x, -d) < 0.2f)) continue;
         if (auto t = course.tunnelPath(d); t && std::fabs(x - t->x) < 7) continue;
         float v = noise::hash(k, j, 105), size = (0.55f + 0.8f * v) * (wild ? 1.25f + 0.6f * smoothstep(3, 10, away) : 1); shrubs[row(-d)].push_back({{x, course.surface(x, -d).height - 0.05f, -d, v * 6.28f}, {size, size, v, 0}});
     }
@@ -302,7 +300,7 @@ void Renderer::visit(World &w, int i, const Frustum &f, V3 eye) {
 /// Sorts everything in view into detail levels, and everything that casts a shadow into cascades.
 void Renderer::cull(World &w, const SceneFrame &s, const M4 &vp, const V3 centers[2], const float radii[2]) {
     for (auto &l : visible) for (auto &x : l) x.clear(); for (auto &l : casting) for (auto &x : l) x.clear(); for (auto &l : powerLists) l.clear(); for (auto &l : propLists) l.clear(); spires.clear(); bushes.clear(); fishes.clear(); chunks.clear();
-    Frustum f(vp); const Course &course = w.course; const bool wild = course.spec.landscape.overgrown; V3 sun = w.theme.sun; int first = max(0, int((Course::startMargin - s.camera.z - 60) / World::rowSize)), last = min(int(w.rows.size()) - 1, int((Course::startMargin - s.camera.z + (wild ? 600 : 900)) / World::rowSize));
+    Frustum f(vp); const Course &course = w.course; const bool wild = course.spec.landscape.style == 1; V3 sun = w.theme.sun; int first = max(0, int((Course::startMargin - s.camera.z - 60) / World::rowSize)), last = min(int(w.rows.size()) - 1, int((Course::startMargin - s.camera.z + (wild ? 600 : 900)) / World::rowSize));
     for (int row = first; row <= last; row++) for (auto &o : w.rows[size_t(row)]) {
         V3 p = o.position, mid = p + V3{0, o.height * 0.5f, 0}; float away = distance(mid, s.camera); bool tree = o.kind == Kind::tree, iced = o.kind == Kind::ice, built = o.look == Look::cabin || o.look == Look::snowman; float grown = tree && wild ? 1.3f : 1, size = tree || iced ? o.height * grown : built ? 1 : o.radius * 1.12f;
         Instance inst{V4(p, o.yaw), {size, size, built ? 0.5f : o.variant, tree || built || iced ? 0.f : -1.f}};
@@ -340,7 +338,7 @@ bool Renderer::draw(World &w, const SceneFrame &s) {
     const V3 centers[2] = {s.camera + fwd * 15, s.camera + fwd * 82}; const float radii[2] = {20, 95}; FrameUniforms u; u.viewProj = vp; u.invViewProj = vp.inverse();
     for (int i = 0; i < 2; i++) { M4 v = M4::look({}, -t.sun); V3 c = (v * V4(centers[i], 1)).xyz(); float texel = 2 * radii[i] / float(shadowSize); c.x = std::round(c.x / texel) * texel; c.y = std::round(c.y / texel) * texel; u.shadow[i] = M4::ortho(radii[i], radii[i] * 1.6f + 30) * M4::translate(-c) * v; }
     auto &land = course.spec.landscape; u.camera = V4(s.camera, s.time); u.sun = V4(t.sun, t.power); u.racer = V4(s.racer, s.speed); u.camRight = V4(normalize(cross(fwd, up)), aspect); u.camUp = V4(up, course.length()); u.field = {Course::minX, Course::startMargin, float(Course::columns), float(course.rows)}; u.trail = {front, 0, 0, 0};
-    u.sunColor = V4(t.sunColor, 0); u.ambient = V4(t.ambient, t.haze); u.horizon = V4(t.horizon, t.clouds); u.glow = V4(t.glow, land.overgrown ? 1 : 0); u.zenith = V4(t.zenith, t.night); u.rock = V4(land.rock, land.bare);
+    u.sunColor = V4(t.sunColor, 0); u.ambient = V4(t.ambient, t.haze); u.horizon = V4(t.horizon, t.clouds); u.glow = V4(t.glow, float(land.style)); u.zenith = V4(t.zenith, t.night); u.rock = V4(land.rock, land.bare);
     uint32_t frameAt = upload(&u, sizeof u); Drawn player = prepare(s.player), other; if (s.ghost) other = prepare(*s.ghost); cull(w, s, vp, centers, radii); const std::vector<Instance> still{{{0, 0, 0, 0}, {1, 1, 0.5f, 0}}};
 
     VkCommandBuffer c = fr.commands; VkCommandBufferBeginInfo bi{VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO}; bi.flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT; vkBeginCommandBuffer(c, &bi); if (queries) { vkCmdResetQueryPool(c, queries, uint32_t(now * 3), 3); vkCmdWriteTimestamp(c, VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT, queries, uint32_t(now * 3)); }
@@ -349,7 +347,7 @@ bool Renderer::draw(World &w, const SceneFrame &s) {
         VkViewport v{0, float(fh), float(fw), -float(fh), 0, 1}; vkCmdSetViewport(c, 0, 1, &v); VkRect2D r{{0, 0}, {fw, fh}}; vkCmdSetScissor(c, 0, 1, &r); boundGeometry = nullptr;      // y points up, as in the shaders this is ported from
     };
     auto use = [&](Pipe p) { vkCmdBindPipeline(c, VK_PIPELINE_BIND_POINT_GRAPHICS, pipes[p]); }; auto scene = [&](uint32_t who) { uint32_t at[] = {frameAt, who}; vkCmdBindDescriptorSets(c, VK_PIPELINE_BIND_POINT_GRAPHICS, sceneShape, 0, 1, &w.set, 2, at); }; auto push = [&](V4 v) { vkCmdPushConstants(c, sceneShape, VK_SHADER_STAGE_VERTEX_BIT, 0, 16, &v); };
-    auto instances = [&](uint32_t offset) { VkDeviceSize at = offset; vkCmdBindVertexBuffers(c, 1, 1, &arena.buffer, &at); }; const Geometry &M = models.geometry, &W = w.geometry; const int art = land.overgrown ? 1 : 0;
+    auto instances = [&](uint32_t offset) { VkDeviceSize at = offset; vkCmdBindVertexBuffers(c, 1, 1, &arena.buffer, &at); }; const Geometry &M = models.geometry, &W = w.geometry; const int art = land.style;
     // Stretches that begin less than `reach` metres ahead and are not yet behind the camera.
     auto large = [&](const std::vector<Mesh> &list, float reach) { for (size_t i = 0; i < list.size(); i++) if (float(i) * Course::stretch < reach - s.camera.z && float(i + 1) * Course::stretch > -s.camera.z - 45) drawList(c, W, list[i], still); };
     auto drawCharacter = [&](const Drawn &r) {
@@ -358,7 +356,7 @@ bool Renderer::draw(World &w, const SceneFrame &s) {
 
     for (int k = 0; k < 2; k++) {
         VkClearValue far{}; far.depthStencil.depth = 1; begin(shadowPass, shadowFrames[k], shadowSize, shadowSize, 1, &far); scene(player.uniforms); push({float(k), 0, 0, 0}); use(objectShadow);
-        for (int i = 0; i < lookCount; i++) drawList(c, M, models.scenery[art][i][k == 1 && art ? 2 : 1], casting[k][i]); drawList(c, M, models.spire[art], spires); large(w.structures, 200); large(w.details, k == 0 ? 45 : 110);
+        for (int i = 0; i < lookCount; i++) drawList(c, M, models.scenery[art][i][k == 1 && art == 1 ? 2 : 1], casting[k][i]); drawList(c, M, models.spire[art], spires); large(w.structures, 200); large(w.details, k == 0 ? 45 : 110);
         if (k == 0) { for (int i = 0; i < 2; i++) { drawList(c, M, models.flags[i], propLists[i]); drawList(c, W, w.gates[i], propLists[i + 2]); } drawList(c, M, models.fish, fishes); for (int i = 0; i < 3; i++) drawList(c, M, models.powers[i], powerLists[i]); }
         use(characterShadow); drawCharacter(player); vkCmdEndRenderPass(c);
     }

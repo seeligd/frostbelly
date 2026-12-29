@@ -150,6 +150,12 @@ public struct Racer: Sendable {
     private mutating func ride(_ dt: Float) {
         guard let t = course.tunnelPath(state.distance), !state.finished else { return }
         let dx = state.position.x - t.x, up = state.position.y - t.floor
+        if t.covered, up > Tunnel.shell(dx) - 0.5 && (t.onRun || abs(dx) < Tunnel.ridable) || t.onRun && abs(dx) > Tunnel.half + 0.25 {      // outside: ride the roof, or slide off the wall
+            guard abs(dx) >= Tunnel.ridable, abs(dx) < Tunnel.outside, up < Tunnel.headroom else { return }
+            state.position.x += (dx > 0 ? 1 : -1) * min(0.12, Tunnel.outside - abs(dx))
+            if state.velocity.x * dx < 0 { state.velocity.x *= -0.2 }
+            return
+        }
         guard abs(dx) < Tunnel.half + 0.6, up < Tunnel.headroom + 0.8 else { return }
         if t.open > 0.5, !state.airborne, !state.braking {
             state.velocity += RacerState.direction(state.heading) * (17 * max(0, 1 - state.speed / 50) * dt)
@@ -159,7 +165,8 @@ public struct Racer: Sendable {
             state.position.x = t.x + (dx > 0 ? Tunnel.half : -Tunnel.half)
             if state.velocity.x * dx > 0 { state.velocity.x *= -0.2 }
         }
-        if up > Tunnel.headroom - 1 { state.position.y = t.floor + Tunnel.headroom - 1; state.velocity.y = min(0, state.velocity.y) }
+        let ceiling = min(Tunnel.headroom - 1, Tunnel.shell(dx) - 0.9)
+        if up > ceiling { state.position.y = t.floor + ceiling; state.velocity.y = min(0, state.velocity.y) }
     }
 
     private mutating func ground(_ input: RacerInput, _ dt: Float) {
@@ -428,7 +435,7 @@ public struct Autopilot: Sendable {
             }
         }
         var reach = min(best, look)
-        if takesTunnel, let t = course.spec.tunnel, s.distance > t.start - 60, let p = course.tunnelPath(max(d, t.start + 1)) { target = p.x; reach = max(look, t.start + 1 - s.distance) }
+        if takesTunnel, let t = course.spec.tunnels.first(where: { s.distance > $0.start - 60 && s.distance < $0.end }), let p = course.tunnelPath(max(d, t.start + 1)) { target = p.x; reach = max(look, t.start + 1 - s.distance) }
         // Pits come first: line up with the bridge, or pass on the roomier side.
         if let p = course.pits.first(where: { $0.lane == lane($0.d, course) && s.distance < $0.end + 2 && s.distance > $0.d - 75 }) {
             let along = clamp(d, p.d - 2, p.end + 2)

@@ -20,10 +20,13 @@
 		55BE00C8CE787102637F01E8 /* Export.swift in Sources */ = {isa = PBXBuildFile; fileRef = FF874F350CB7E38369B7C27F /* Export.swift */; };
 		5DA01A8B6E5B423B8EBF6082 /* Overgrown.swift in Sources */ = {isa = PBXBuildFile; fileRef = E218924ACC69674E95DC56B6 /* Overgrown.swift */; };
 		61FC8FA91A306D5899F28733 /* Scenery.swift in Sources */ = {isa = PBXBuildFile; fileRef = 61D4E6A8A2DAB555DA1AA567 /* Scenery.swift */; };
+		6898A3D97E8F86B552DB5BE9 /* Desert.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3E743977C194EE110F56EC5F /* Desert.swift */; };
 		73B510F13515C72BDA6ACF52 /* Game.swift in Sources */ = {isa = PBXBuildFile; fileRef = 879C2991BFBAE720C8ED2D1F /* Game.swift */; };
+		75596F9EC7B91FF9514C4DB8 /* SkatePark.swift in Sources */ = {isa = PBXBuildFile; fileRef = 27AE354667E274E9A0DCDD00 /* SkatePark.swift */; };
 		76BF688BE11DC8B58F47D2EF /* AppIcon.icon in Resources */ = {isa = PBXBuildFile; fileRef = CDAC2E475549E474C3A82758 /* AppIcon.icon */; };
 		83F36A6FE6644921C87E5A70 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 2A408F5906393D946C0FB467 /* Assets.xcassets */; };
 		8DC27E9A33958EEE70E9D9CA /* RouteMap.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9ADF200E9B58EDDEAC6C9E2D /* RouteMap.swift */; };
+		926AB78DA3DFB8F8C63D1F5C /* Landscapes.swift in Sources */ = {isa = PBXBuildFile; fileRef = D6088A9C15F3505C7D5FC51E /* Landscapes.swift */; };
 		9987BDB70F56E4B79A2FB0B0 /* ControlsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1881DD15570193B842CDB5DB /* ControlsTests.swift */; };
 		A104246B468463D3A55B038C /* Models.swift in Sources */ = {isa = PBXBuildFile; fileRef = B705A4C5CDE5DC705D1AB119 /* Models.swift */; };
 		A15DD0B2FC6DCA815B1C45AC /* Leaderboard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1D52410C360BAF8593C7A7CC /* Leaderboard.swift */; };
@@ -55,9 +58,11 @@
 		202AA13FE7EA853DFDB48D16 /* Shaders.metal */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.metal; path = Shaders.metal; sourceTree = "<group>"; };
 		21C4640793BA8E9CD60F863F /* Capture.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Capture.swift; sourceTree = "<group>"; };
 		223A07DF1AAADDDE51538EA6 /* Bridging.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = Bridging.h; sourceTree = "<group>"; };
+		27AE354667E274E9A0DCDD00 /* SkatePark.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SkatePark.swift; sourceTree = "<group>"; };
 		2A408F5906393D946C0FB467 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		2DBCDCF4BF93794D34506655 /* GameView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GameView.swift; sourceTree = "<group>"; };
 		3C2DEDD167E370DC0C765F1C /* Input.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Input.swift; sourceTree = "<group>"; };
+		3E743977C194EE110F56EC5F /* Desert.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Desert.swift; sourceTree = "<group>"; };
 		459B44ED74655E76103C103D /* SnowbellyApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SnowbellyApp.swift; sourceTree = "<group>"; };
 		483CE6674DB0942A55C7F06F /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		532795582D246B72DBA96C1E /* Snowbelly.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = Snowbelly.app; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -74,6 +79,7 @@
 		B705A4C5CDE5DC705D1AB119 /* Models.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Models.swift; sourceTree = "<group>"; };
 		CBFF11948C8E0827131DF680 /* MathHelpers.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MathHelpers.swift; sourceTree = "<group>"; };
 		CDAC2E475549E474C3A82758 /* AppIcon.icon */ = {isa = PBXFileReference; lastKnownFileType = wrapper.icon; path = AppIcon.icon; sourceTree = "<group>"; };
+		D6088A9C15F3505C7D5FC51E /* Landscapes.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Landscapes.swift; sourceTree = "<group>"; };
 		DB5B3998D74B60872DD09888 /* Effects.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Effects.swift; sourceTree = "<group>"; };
 		E218924ACC69674E95DC56B6 /* Overgrown.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Overgrown.swift; sourceTree = "<group>"; };
 		E4E07A384E511205FD64F5CC /* GhostStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GhostStore.swift; sourceTree = "<group>"; };
@@ -143,6 +149,8 @@
 			children = (
 				AFF2047834EEF5BDDDAD8392 /* Animals.swift */,
 				B46179C75C8AA8A7A4B54E66 /* Characters.swift */,
+				3E743977C194EE110F56EC5F /* Desert.swift */,
+				D6088A9C15F3505C7D5FC51E /* Landscapes.swift */,
 				CBFF11948C8E0827131DF680 /* MathHelpers.swift */,
 				B705A4C5CDE5DC705D1AB119 /* Models.swift */,
 				E218924ACC69674E95DC56B6 /* Overgrown.swift */,
@@ -150,6 +158,7 @@
 				61D4E6A8A2DAB555DA1AA567 /* Scenery.swift */,
 				202AA13FE7EA853DFDB48D16 /* Shaders.metal */,
 				619B09C1EE177BD884C22468 /* ShaderTypes.h */,
+				27AE354667E274E9A0DCDD00 /* SkatePark.swift */,
 				693EB3E36F360523166C7F75 /* Structures.swift */,
 				145890510BEF63BDE08559F9 /* Theme.swift */,
 			);
@@ -278,6 +287,7 @@
 				53DF62141B52BB08FC050F3C /* Audio.swift in Sources */,
 				3A44EDA6532C39461AAE9A4B /* Capture.swift in Sources */,
 				EECAB4E4F930401DB2F07241 /* Characters.swift in Sources */,
+				6898A3D97E8F86B552DB5BE9 /* Desert.swift in Sources */,
 				F22A52B8570577A8EFC6DED0 /* Effects.swift in Sources */,
 				55BE00C8CE787102637F01E8 /* Export.swift in Sources */,
 				73B510F13515C72BDA6ACF52 /* Game.swift in Sources */,
@@ -285,6 +295,7 @@
 				A9FE58526758E1B70CE24B3A /* GhostStore.swift in Sources */,
 				B512517D2680E480A0EB3BE9 /* Input.swift in Sources */,
 				AEE3AE16A60D87BEB2FC4F12 /* Interface.swift in Sources */,
+				926AB78DA3DFB8F8C63D1F5C /* Landscapes.swift in Sources */,
 				A15DD0B2FC6DCA815B1C45AC /* Leaderboard.swift in Sources */,
 				24E9302D66939A8A7597D352 /* MathHelpers.swift in Sources */,
 				A104246B468463D3A55B038C /* Models.swift in Sources */,
@@ -294,6 +305,7 @@
 				8DC27E9A33958EEE70E9D9CA /* RouteMap.swift in Sources */,
 				61FC8FA91A306D5899F28733 /* Scenery.swift in Sources */,
 				1E5F3C1D8EEE76F64082ACD8 /* Shaders.metal in Sources */,
+				75596F9EC7B91FF9514C4DB8 /* SkatePark.swift in Sources */,
 				C0F268838DA77BF25C63ED12 /* SnowbellyApp.swift in Sources */,
 				BA39FD47C0BA7AA5A622CFC1 /* Structures.swift in Sources */,
 				133D3C730F486820BA095154 /* Theme.swift in Sources */,

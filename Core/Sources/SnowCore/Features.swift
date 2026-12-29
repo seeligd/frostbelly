@@ -17,12 +17,20 @@ public struct Pit: Sendable {
     static let depth: Float = 15
 }
 
-/// A covered bobsled run that leaves one side of the piste and rejoins it further down.
+/// A covered bobsled run that leaves one side of the piste and rejoins it further down, or a tube standing on the piste itself.
+/// Its roof can be ridden too. No two may overlap along a course.
 public struct Tunnel: Sendable {
     public var start: Float, end: Float, side: Float, offset: Float
+    /// Stands on the run, `offset` metres right of its middle, instead of beside it.
+    public var onRun = false
     public init(start: Float, end: Float, side: Float, offset: Float = 24) { self.start = start; self.end = end; self.side = side; self.offset = offset }
+    public init(_ start: Float, _ end: Float, onRun offset: Float) { self.init(start: start, end: end, side: 1, offset: offset); onRun = true }
     /// Half width of the channel, and the headroom under the roof.
     public static let half: Float = 4.4, headroom: Float = 6.4
+    /// How far each side of the middle the roof can be ridden, and how far out the walls push.
+    static let ridable: Float = 4.2, outside: Float = 5.3
+    /// Height of the outside of the roof above the floor, `dx` metres from the middle.
+    public static func shell(_ dx: Float) -> Float { 2.5 + 4.52 * sqrt(max(0, 1 - dx * dx / 25.7)) }
 }
 
 /// A bridge deck: a second surface above the terrain.
@@ -101,16 +109,17 @@ public struct Ruin: Sendable {
 
 /// What the mountain is made of. Changes the scenery, never the run itself.
 public struct Landscape: Sendable {
+    /// Snowy mountains; a ruined city under jungle, with moss for snow and streams for ice; a desert, with sand and oases; or a skate park of painted concrete.
+    public enum Style: Int, Sendable, CaseIterable { case snow, city, desert, park }
+    public var style = Style.snow
     /// How common fir, spruce, birch and dead trees are.
     public var trees = SIMD4<Float>(0.6, 0.3, 0.1, 0)
     public var rock = SIMD3<Float>(0.24, 0.25, 0.30)
     /// Bare rock on steep ground (0...1), and how high the crags beside the run stand, in metres.
     public var bare: Float = 0.6, crags: Float = 6
     public var peaks: Int32 = 0, peakHeight: Float = 1
-    /// A ruined city under jungle instead of a snowy mountain: moss for snow, streams for ice, and other trees and rocks.
-    public var overgrown = false
-    public init(trees: SIMD4<Float> = SIMD4(0.6, 0.3, 0.1, 0), rock: SIMD3<Float> = SIMD3(0.24, 0.25, 0.30), bare: Float = 0.6, crags: Float = 6, peaks: Int32 = 0, peakHeight: Float = 1, overgrown: Bool = false) {
-        self.overgrown = overgrown
+    public init(trees: SIMD4<Float> = SIMD4(0.6, 0.3, 0.1, 0), rock: SIMD3<Float> = SIMD3(0.24, 0.25, 0.30), bare: Float = 0.6, crags: Float = 6, peaks: Int32 = 0, peakHeight: Float = 1, style: Style = .snow) {
+        self.style = style
         self.trees = trees; self.rock = rock; self.bare = bare; self.crags = crags; self.peaks = peaks; self.peakHeight = peakHeight
     }
 }

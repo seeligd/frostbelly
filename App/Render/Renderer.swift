@@ -72,14 +72,14 @@ final class Renderer {
             Mesh(vertices: device.makeBuffer(bytes: m.vertices, length: m.vertices.count * MemoryLayout<MeshVertex>.stride, options: .storageModeShared)!,
                  indices: device.makeBuffer(bytes: m.indices, length: m.indices.count * 4, options: .storageModeShared)!, count: m.indices.count)
         }
-        let wild = course.spec.landscape.overgrown, used = Set(course.obstacles.map(\.look)), looks = Obstacle.Look.allCases
+        let style = course.spec.landscape.style, used = Set(course.obstacles.map(\.look)), looks = Obstacle.Look.allCases
         var models = [Scenery.Levels?](repeating: nil, count: looks.count)
         models.withUnsafeMutableBufferPointer { b in
             nonisolated(unsafe) let b = b
-            DispatchQueue.concurrentPerform(iterations: b.count) { i in if used.contains(looks[i]) { b[i] = wild ? Overgrown.levels(looks[i]) : Scenery.levels(looks[i]) } }
+            DispatchQueue.concurrentPerform(iterations: b.count) { i in if used.contains(looks[i]) { b[i] = style.levels(looks[i]) } }
         }
         scenery = models.map { l in l.map { $0.near.indices.isEmpty ? [] : [mesh($0.near), mesh($0.mid), mesh($0.far)] } ?? [] }
-        shrub = mesh(wild ? Overgrown.fern() : Scenery.shrub())
+        shrub = mesh(style.shrub)
         fish = mesh(Models.fish())
         var built = [MeshData](repeating: MeshData(), count: Character.allCases.count * 2)
         built.withUnsafeMutableBufferPointer { b in
@@ -89,7 +89,7 @@ final class Renderer {
         characters = Character.allCases.map { mesh(built[$0.rawValue * 2]) }; pelts = Character.allCases.map { c in let m = built[c.rawValue * 2 + 1]; return m.indices.isEmpty ? nil : mesh(m) }; powers = PowerKind.allCases.map { mesh(Models.power($0)) }
         mountains = mesh(Models.mountains(course.spec.landscape)); paint = mesh(Models.kickerPaint(course))
         flagA = mesh(Models.flag(Models.rgb(0.95, 0.22, 0.10))); flagB = mesh(Models.flag(Models.rgb(0.05, 0.45, 0.60)))
-        spire = mesh(wild ? Models.brokenColumn() : Models.spire())
+        spire = mesh(style.spire)
         let cut = Renderer.stretches(course)
         func some(_ a: [MeshData]) -> [Mesh?] { a.map { $0.indices.isEmpty ? nil : mesh($0) } }
         structures = some(cut[0]); details = some(cut[1]); towers = some(cut[2])
@@ -181,8 +181,8 @@ final class Renderer {
     }
 
     static func stretches(_ course: Course) -> [[MeshData]] {
-        let built = Structures.build(course), n = course.stretches
-        return [built.stretches(n, small: false), built.stretches(n, small: true), Overgrown.towers(course).stretches(n, small: nil)]
+        let style = course.spec.landscape.style, built = style.build(course), n = course.stretches
+        return [built.stretches(n, small: false), built.stretches(n, small: true), style.towers(course).stretches(n, small: nil)]
     }
 
     /// r: tree sunlight, g: tree occlusion, b: ice, a: powder.
@@ -297,11 +297,12 @@ final class Renderer {
         func row(_ z: Float) -> Int { min(rows - 1, max(0, Int((Course.startMargin - z) / Self.rowSize))) }
         obstacleRows = Array(repeating: [], count: rows); shrubs = Array(repeating: [], count: rows)
         for o in course.obstacles where o.look != .hidden { obstacleRows[row(o.position.z)].append(o) }
-        for j in 0..<Int32((course.length + 100) / 2.4) { for i in 0..<Int32(90) where Noise.hash(i, j, 101) > (course.spec.landscape.overgrown ? 0.42 : 0.86) {
+        let (thin, bald) = course.spec.landscape.style.undergrowth
+        for j in 0..<Int32((course.length + 100) / 2.4) { for i in 0..<Int32(90) where Noise.hash(i, j, 101) > thin {
             let x = -108 + (Float(i) + Noise.hash(i, j, 102)) * 2.4, d = -20 + (Float(j) + Noise.hash(i, j, 103)) * 2.4, away = course.outside(x: x, d: d)
-            guard away > 1.2, away < 26, Noise.value(x / 14, d / 14, 104) > (course.spec.landscape.overgrown ? 0.18 : 0.46), course.iciness(x: x, z: -d) < 0.2 else { continue }
+            guard away > 1.2, away < 26, Noise.value(x / 14, d / 14, 104) > bald, course.iciness(x: x, z: -d) < 0.2 else { continue }
             if let t = course.tunnelPath(d), abs(x - t.x) < 7 { continue }
-            let v = Noise.hash(i, j, 105), size = (0.55 + 0.8 * v) * (course.spec.landscape.overgrown ? 1.25 + 0.6 * smoothstep(3, 10, away) : 1)
+            let v = Noise.hash(i, j, 105), size = (0.55 + 0.8 * v) * (course.spec.landscape.style == .city ? 1.25 + 0.6 * smoothstep(3, 10, away) : 1)
             shrubs[row(-d)].append(ObjectInstance(positionYaw: V4(x, course.surface(x: x, z: -d).height - 0.05, -d, v * 6.28), scale: V4(size, size, v, 0)))
         } }
     }
@@ -381,7 +382,7 @@ final class Renderer {
             viewProj: vp, invViewProj: vp.inverse, shadow: (shadows[0], shadows[1]), camera: V4(s.camera, s.time), sun: V4(theme.sun, theme.power),
             racer: V4(s.racerPosition, s.speed), camRight: V4(simd_normalize(simd_cross(s.forward, up)), aspect), camUp: V4(up, course.length),
             field: V4(Course.minX, Course.startMargin, Float(Course.columns), Float(course.rows)), trail: V4(front, 0, 0, 0),
-            sunColor: V4(theme.sunColor, 0), ambient: V4(theme.ambient, theme.haze), horizon: V4(theme.horizon, theme.clouds), glow: V4(theme.glow, course.spec.landscape.overgrown ? 1 : 0), zenith: V4(theme.zenith, theme.night), rock: V4(course.spec.landscape.rock, course.spec.landscape.bare))
+            sunColor: V4(theme.sunColor, 0), ambient: V4(theme.ambient, theme.haze), horizon: V4(theme.horizon, theme.clouds), glow: V4(theme.glow, Float(course.spec.landscape.style.rawValue)), zenith: V4(theme.zenith, theme.night), rock: V4(course.spec.landscape.rock, course.spec.landscape.bare))
         let uniformOffset = upload([uniforms])
         let arena = arenas[arenaIndex]
         struct Drawn { let mesh: Mesh, pelt: Mesh?, uniforms: Int, scarf: Int, scarfCount: Int, layers: Int }
@@ -397,10 +398,10 @@ final class Renderer {
         let frustum = Frustum(vp)
         var visible = [[[ObjectInstance]]](repeating: [[], [], []], count: scenery.count), spires: [ObjectInstance] = [], bushes: [ObjectInstance] = []
         var cast = [[[ObjectInstance]]](repeating: [[ObjectInstance]](repeating: [], count: scenery.count), count: 2)
-        let firstRow = max(0, Int((Course.startMargin - s.camera.z - 60) / Self.rowSize)), lastRow = min(obstacleRows.count - 1, Int((Course.startMargin - s.camera.z + (course.spec.landscape.overgrown ? 600 : 900)) / Self.rowSize))
+        let firstRow = max(0, Int((Course.startMargin - s.camera.z - 60) / Self.rowSize)), lastRow = min(obstacleRows.count - 1, Int((Course.startMargin - s.camera.z + (course.spec.landscape.style == .city ? 600 : 900)) / Self.rowSize))
         if firstRow <= lastRow { for row in firstRow...lastRow { for o in obstacleRows[row] {
             let p = o.position, mid3 = p + V3(0, o.height * 0.5, 0), d = simd_distance(mid3, s.camera), tree = o.kind == .tree, look = o.look.rawValue
-            let built = o.look == .cabin || o.look == .snowman, grown: Float = tree && course.spec.landscape.overgrown ? 1.3 : 1, size = tree || o.kind == .ice ? o.height * grown : built ? 1 : o.radius * 1.12
+            let built = o.look == .cabin || o.look == .snowman, grown: Float = tree && course.spec.landscape.style == .city ? 1.3 : 1, size = tree || o.kind == .ice ? o.height * grown : built ? 1 : o.radius * 1.12
             let inst = ObjectInstance(positionYaw: V4(p, o.yaw), scale: V4(size, size, built ? 0.5 : o.variant, tree || built || o.kind == .ice ? 0 : -1))
             if d < 200, o.kind != .ice {
                 for c in 0..<2 {
@@ -413,7 +414,7 @@ final class Renderer {
             if p.z > s.racerPosition.z + 0.8, simd_length(SIMD2(p.x - s.camera.x, p.z - s.camera.z)) < (tree ? o.height * 0.24 * grown * grown : o.radius * 1.2) + 1.2 { continue }
             if o.kind == .ice { spires.append(inst) } else { visible[look][d < (tree ? 36 / grown : 45) ? 0 : d < 130 / (grown * grown) ? 1 : 2].append(inst) }
         } } }
-        for row in max(0, firstRow)..<min(shrubs.count, firstRow + 6) { bushes += shrubs[row].filter { simd_distance($0.positionYaw.xyz, s.camera) < (course.spec.landscape.overgrown ? 90 : 75) && frustum.contains($0.positionYaw.xyz, radius: 1) } }
+        for row in max(0, firstRow)..<min(shrubs.count, firstRow + 6) { bushes += shrubs[row].filter { simd_distance($0.positionYaw.xyz, s.camera) < (course.spec.landscape.style == .city ? 90 : 75) && frustum.contains($0.positionYaw.xyz, radius: 1) } }
         let still = [ObjectInstance(positionYaw: .zero, scale: V4(1, 1, 0.5, 0))]
         var fishes: [ObjectInstance] = []
         for (i, f) in course.fish.enumerated() where !(i < s.collected.count && s.collected[i]) {
@@ -478,7 +479,7 @@ final class Renderer {
                 e.setFrontFacing(.counterClockwise); e.setCullMode(.none)
                 e.setVertexBuffer(arena, offset: uniformOffset, index: 0); var slice = UInt32(c); e.setVertexBytes(&slice, length: 4, index: 3)
                 e.setRenderPipelineState(pipe.objectShadow)
-                for (i, m) in scenery.enumerated() where !m.isEmpty { objects(e, m[c == 1 && course.spec.landscape.overgrown ? 2 : 1], cast[c][i]) }; objects(e, spire, spires)
+                for (i, m) in scenery.enumerated() where !m.isEmpty { objects(e, m[c == 1 && course.spec.landscape.style == .city ? 2 : 1], cast[c][i]) }; objects(e, spire, spires)
                 large(e, structures, 200); large(e, details, c == 0 ? 45 : 110)
                 if c == 0 { for (i, m) in [flagA, flagB, startGate, finishGate].enumerated() { objects(e, m, propLists[i]) }; objects(e, fish, fishes); for (i, m) in powers.enumerated() { objects(e, m, powerLists[i]) } }
                 e.setRenderPipelineState(pipe.characterShadow); drawCharacter(e, player)

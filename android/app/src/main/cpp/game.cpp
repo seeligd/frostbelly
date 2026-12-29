@@ -185,7 +185,8 @@ void Game::effects(const RacerState &s, float dt) {
 void Game::moveCamera(const RacerState &s, float dt) {
     V3 target, look, facing = RacerState::direction(s.heading), moving = s.speed() > 2 ? normalize(V3{s.velocity.x, 0, s.velocity.z} + facing * 2) : facing; float stiffness = 7; bool title = phase == Phase::title, eyes = view == View::eyes && !title && !racer->state.finished, roofed = false;
     // Under a roof the high view comes down behind the racer.
-    for (float ahead : {-10.f, 0.f, 12.f}) if (auto t = course.tunnelPath(s.distance() + ahead)) roofed |= t->covered && fabs(s.position.x - t->x) < Tunnel::half + 6 && s.position.y < t->floor + Tunnel::headroom;
+    tubed = course.inTube(s.position).value_or(tubed);
+    for (float ahead : {-10.f, 0.f, 12.f}) if (ahead > 0 || tubed) if (auto t = course.tunnelPath(s.distance() + ahead)) roofed |= t->covered && fabs(s.position.x - t->x) < Tunnel::half + 6 && s.position.y < t->floor + Tunnel::headroom;
     float wantWide = view == View::high && !roofed ? 1 : 0; wide = cameraReady ? wide + (wantWide - wide) * (1 - std::exp(-3 * dt)) : wantWide;
     if (title) {
         // From behind, down the track, as in a race. Swings back there a few seconds after a look around.
@@ -214,8 +215,12 @@ void Game::moveCamera(const RacerState &s, float dt) {
         cameraDir = normalize(lerp(cameraDir, normalize(look - cameraPos), 1 - std::exp(-10 * dt))); fov += (want - fov) * (1 - std::exp(-2.5f * dt));
     }
     // Inside the bobsled run the camera stays under the roof with the racer.
-    if (auto t = course.tunnelPath(-cameraPos.z); (!title || orbit.follow > 0.5f) && t && t->covered && fabs(s.position.x - t->x) < Tunnel::half + 6 && s.position.y < t->floor + Tunnel::headroom && fabs(cameraPos.x - t->x) < 7) {
-        cameraPos.x = clamp(cameraPos.x, t->x - 3, t->x + 3); cameraPos.y = min(cameraPos.y, t->floor + 4.2f);
+    if (auto t = course.tunnelPath(-cameraPos.z); (!title || orbit.follow > 0.5f) && t && t->covered && fabs(cameraPos.x - t->x) < 7) {
+        float dx = cameraPos.x - t->x, side = s.position.x - t->x;
+        if (tubed) { if (fabs(side) < Tunnel::half + 6) { cameraPos.x = clamp(cameraPos.x, t->x - 3, t->x + 3); cameraPos.y = min(cameraPos.y, t->floor + 4.2f); } }
+        else if (t->onRun && fabs(dx) < 5.6f && cameraPos.y < t->floor + Tunnel::shell(dx) + 0.8f) {      // over it, or beside it, the camera stays out
+            if (fabs(side) < Tunnel::half + 0.3f) cameraPos.y = t->floor + Tunnel::shell(dx) + 0.8f; else cameraPos.x = t->x + (side > 0 ? 5.6f : -5.6f);
+        }
     }
     cameraPos.y = max(cameraPos.y, course.surface(cameraPos.x, cameraPos.z).height + (eyes ? 0.5f : 0.75f)); scene.hidesPlayer = view == View::eyes && !title && (eyes || distance(cameraPos, s.position + V3{0, 0.4f, 0}) < 1.8f); shake = max(0.f, shake - dt * 1.7f);
     scene.camera = cameraPos + V3{sin(clock * 71), sin(clock * 83 + 1), sin(clock * 67 + 2)} * (shake * shake * 0.35f);

@@ -34,7 +34,7 @@ extension Courses {
         powers: [(.speed, 85, -4), (.jump, 312, 3), (.magnet, 495, 0), (.speed, 640, 0), (.magnet, 780, 0), (.jump, 985, 0), (.speed, 1040, 4), (.magnet, 1235, 0), (.jump, 1325, 0), (.speed, 1575, 3), (.magnet, 1640, 0), (.jump, 1782, 0)],
         sideSlope: 0.85,
         pits: [Pit(d: 335, length: 19, bridge: (u: -4, half: 2.1), sag: 1.1), Pit(d: 552, length: 10, u: 5.5, width: 7), Pit(d: 1605, length: 21, bridge: (u: 4, half: 2.1), sag: 1.3)],
-        tunnel: Tunnel(start: 695, end: 980, side: 1, offset: 25),
+        tunnels: [Tunnel(start: 695, end: 980, side: 1, offset: 25)],
         arches: [132, 268, 418, 1057, 1538, 1735],
         branches: [
             Branch("Hanging Gardens", style: .fish, start: 1062, end: 1505, join: 110, wall: 0.06,
@@ -59,5 +59,5 @@ extension Courses {
             Ruin(1190, side: 1, away: 44, length: 24, floors: 4), Ruin(1220, side: -1, away: 45, length: 24, floors: 4), Ruin(1330, side: -1, away: 42, length: 24, floors: 3), Ruin(1370, side: 1, away: 44, length: 24, floors: 3),
             Ruin(1550, side: 1, length: 20, floors: 4), Ruin(1560, side: -1, length: 24, floors: 3), Ruin(1645, side: 1, length: 24, floors: 4), Ruin(1700, side: -1, length: 24, floors: 4), Ruin(1755, side: 1, length: 24, floors: 3), Ruin(1790, side: -1, length: 24, floors: 3),
         ],
-        landscape: Landscape(trees: SIMD4(0.42, 0.24, 0.22, 0.12), rock: SIMD3(0.35, 0.33, 0.26), bare: 0.75, crags: 9, overgrown: true))
+        landscape: Landscape(trees: SIMD4(0.42, 0.24, 0.22, 0.12), rock: SIMD3(0.35, 0.33, 0.26), bare: 0.75, crags: 9, style: .city))
 }

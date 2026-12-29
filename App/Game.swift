@@ -277,13 +277,17 @@ final class Game {
         particles.update(dt, into: &scene.particles, course: course)
     }
 
+    /// Whether the racer went into the last tube, or over it.
+    @ObservationIgnored private var tubed = false
+
     private func moveCamera(_ s: RacerState, _ dt: Float) {
         let target: V3, look: V3
         let moving = s.speed > 2 ? simd_normalize(V3(s.velocity.x, 0, s.velocity.z) + RacerState.direction(s.heading) * 2) : RacerState.direction(s.heading)
         var stiffness: Float = 7
         let eyes = view == .eyes && phase != .title && !racer.state.finished
         // Under a roof the high view comes down behind the racer.
-        let roofed = [-10, 0, 12].contains { ahead in course.tunnelPath(s.distance + ahead).map { $0.covered && abs(s.position.x - $0.x) < Tunnel.half + 6 && s.position.y < $0.floor + Tunnel.headroom } ?? false }
+        tubed = course.inTube(s.position) ?? tubed
+        let roofed = [-10, 0, 12].contains { ahead in (ahead > 0 || tubed) && course.tunnelPath(s.distance + ahead).map { $0.covered && abs(s.position.x - $0.x) < Tunnel.half + 6 && s.position.y < $0.floor + Tunnel.headroom } ?? false }
         let wantWide: Float = view == .high && !roofed ? 1 : 0
         wide = cameraReady ? wide + (wantWide - wide) * (1 - exp(-3 * dt)) : wantWide
         if phase == .title {
@@ -321,8 +325,12 @@ final class Game {
             fov += (wantFOV - fov) * (1 - exp(-2.5 * dt))
         }
         // Inside the bobsled run the camera stays under the roof with the racer.
-        if phase != .title || orbit.follow > 0.5, let t = course.tunnelPath(-cameraPos.z), t.covered, abs(s.position.x - t.x) < Tunnel.half + 6, s.position.y < t.floor + Tunnel.headroom, abs(cameraPos.x - t.x) < 7 {
-            cameraPos.x = clamp(cameraPos.x, t.x - 3, t.x + 3); cameraPos.y = min(cameraPos.y, t.floor + 4.2)
+        if phase != .title || orbit.follow > 0.5, let t = course.tunnelPath(-cameraPos.z), t.covered, abs(cameraPos.x - t.x) < 7 {
+            let dx = cameraPos.x - t.x, side = s.position.x - t.x
+            if tubed { if abs(side) < Tunnel.half + 6 { cameraPos.x = clamp(cameraPos.x, t.x - 3, t.x + 3); cameraPos.y = min(cameraPos.y, t.floor + 4.2) } }
+            else if t.onRun, abs(dx) < 5.6, cameraPos.y < t.floor + Tunnel.shell(dx) + 0.8 {      // over it, or beside it, the camera stays out
+                if abs(side) < Tunnel.half + 0.3 { cameraPos.y = t.floor + Tunnel.shell(dx) + 0.8 } else { cameraPos.x = t.x + (side > 0 ? 5.6 : -5.6) }
+            }
         }
         cameraPos.y = max(cameraPos.y, course.surface(x: cameraPos.x, z: cameraPos.z).height + (eyes ? 0.5 : 0.75))
         scene.hidesPlayer = view == .eyes && phase != .title && (eyes || simd_distance(cameraPos, s.position + V3(0, 0.4, 0)) < 1.8)

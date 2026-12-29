@@ -41,6 +41,12 @@ struct Theme {
         case .jungle:
             sun = V3(-0.50, 0.60, -0.62); power = 1.40; sunColor = V3(1.0, 0.91, 0.72); ambient = V3(0.125, 0.225, 0.215)
             horizon = V3(0.215, 0.430, 0.425); clouds = 0.90; glow = V3(0.52, 0.64, 0.50); zenith = V3(0.075, 0.300, 0.350); haze = 270; flakes = 420
+        case .desert:
+            sun = V3(-0.60, 0.46, -0.66); power = 1.60; sunColor = V3(1.0, 0.78, 0.56); ambient = V3(0.200, 0.210, 0.330)
+            horizon = V3(0.50, 0.46, 0.47); clouds = 0.80; glow = V3(0.98, 0.58, 0.32); zenith = V3(0.060, 0.200, 0.420); haze = 520; flakes = 420
+        case .neon:
+            sun = V3(0.55, 0.32, -0.78); power = 0.80; sunColor = V3(1.0, 0.48, 0.50); ambient = V3(0.130, 0.125, 0.300)
+            horizon = V3(0.190, 0.130, 0.360); clouds = 0.26; glow = V3(0.78, 0.27, 0.32); zenith = V3(0.030, 0.030, 0.170); night = 0.30; haze = 560; flakes = 240
         case .aurora:
             sun = V3(-0.42, 0.62, -0.66); power = 0.52; sunColor = V3(0.62, 0.80, 1.0); ambient = V3(0.045, 0.120, 0.200)
             horizon = V3(0.055, 0.135, 0.230); clouds = 0.10; glow = V3(0.10, 0.20, 0.30); zenith = V3(0.006, 0.014, 0.050); night = 1

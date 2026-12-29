@@ -184,7 +184,7 @@ extension Courses {
         trees: [SIMD3(160, -9, 8), SIMD3(320, 8, 8), SIMD3(530, 8, 8), SIMD3(2060, -8, 8), SIMD3(2140, 10, 9), SIMD3(2220, 0, 8), SIMD3(2285, -9, 8), SIMD3(2915, 8, 8), SIMD3(3125, 9, 9)], treeDensity: 0.65,
         powers: [(.speed, 90, 4), (.magnet, 250, 0), (.jump, 535, 0), (.speed, 730, 0), (.jump, 805, 0), (.speed, 960, 0), (.magnet, 1080, 0), (.speed, 1385, 0), (.magnet, 1560, 0), (.speed, 1720, 0), (.jump, 1975, 5), (.speed, 2115, 6), (.magnet, 2330, 0),
                  (.magnet, 2495, 0), (.speed, 2670, 0), (.jump, 2795, 0), (.speed, 2960, 0), (.jump, 3055, 0), (.speed, 3160, 0), (.jump, 3345, 0)],
-        pits: [Pit(d: 2380, length: 12, bridge: (u: -5, half: 3))], tunnel: Tunnel(start: 960, end: 1290, side: -1, offset: 25),
+        pits: [Pit(d: 2380, length: 12, bridge: (u: -5, half: 3))], tunnels: [Tunnel(start: 960, end: 1290, side: -1, offset: 25)],
         arches: [875, 1455, 2030, 2740], spires: [SIMD3(1580, 11, 4), SIMD3(1745, -11, 4.2), SIMD3(1900, 11, 3.6), SIMD3(2545, -25, 4.6), SIMD3(2553, -26.5, 3.2)],
         branches: [
             Branch("Fox Trail", style: .fish, start: 390, end: 770, join: 115, wall: 0.06, path: [Branch.Node(390, x: 32, width: 9), Branch.Node(560, x: 38, width: 8.5), Branch.Node(660, x: 28, width: 9), Branch.Node(770, x: 30, width: 10)],

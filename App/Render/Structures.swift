@@ -7,12 +7,11 @@ enum Structures {
     private static let ice = V3(0.50, 0.74, 0.90), deep = V3(0.16, 0.42, 0.66), frost = V3(0.84, 0.93, 0.99)
 
     static func build(_ course: Course) -> MeshData {
-        if course.spec.landscape.overgrown { return Overgrown.build(course) }
         var m = MeshData()
         for d in course.decks { bridge(d, &m) }
         for p in course.spec.pits where p.bridge == nil { warn(course, p, &m) }
         for a in course.spec.arches { arch(course, a, &m) }
-        if let t = course.spec.tunnel { tube(course, t, &m) }
+        for t in course.spec.tunnels { tube(course, t, &m) }
         for f in course.forks { sign(course, f.branch, V3(f.x, course.surface(x: f.x, z: -f.d).height, -f.d), &m) }
         return m
     }

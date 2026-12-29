@@ -62,10 +62,12 @@ float sunShadow(vec3 world, float baked) {
     if (dist < 190.0) { float s1 = cascade(1, world, 1.1 / 2048.0, in1); s = mix(baked, s1, in1); }
     return mix(s, s0, in0);
 }
+/// Light reflected upwards from snow, leaves, sand or concrete.
+vec3 bounce(float style) { return style > 2.5 ? vec3(0.075, 0.070, 0.120) : style > 1.5 ? vec3(0.260, 0.165, 0.090) : style > 0.5 ? vec3(0.045, 0.070, 0.035) : vec3(0.26, 0.29, 0.36); }
 vec3 shadeObject(vec3 albedo, vec3 N, vec3 world, float gloss, float shadow, float wrapAmount, float rim) {
     vec3 V = normalize(u.camera.xyz - world), sun = u.sun.xyz, H = normalize(V + sun), direct = u.sunColor.rgb * u.sun.w * shadow;
     float wrap = saturate((dot(N, sun) + wrapAmount) / (1.0 + wrapAmount));
-    vec3 ambient = u.ambient.rgb * (0.72 + 0.38 * N.y) + mix(vec3(0.26, 0.29, 0.36), vec3(0.045, 0.070, 0.035), u.glow.w) * saturate(0.5 - 0.5 * N.y);       // light off the snow, or the leaves
+    vec3 ambient = u.ambient.rgb * (0.72 + 0.38 * N.y) + bounce(u.glow.w) * saturate(0.5 - 0.5 * N.y);       // light off the ground
     vec3 col = albedo * (direct * wrap + ambient);
     float fres = pow(1.0 - saturate(dot(N, V)), 4.0);
     col += direct * gloss * 0.9 * pow(saturate(dot(N, H)), mix(10.0, 160.0, gloss)) * (0.3 + 1.5 * gloss);
@@ -154,6 +156,92 @@ vec3 wildWall(vec3 albedo, float material, vec3 world, vec3 N, float moss) {
     }
     return mix(albedo, mossColor(saturate(fine * 1.1 - 0.05)), smoothstep(0.52, 0.60, creep + (fine - 0.5) * 0.22) * saturate(moss * 1.4));
 }
+
+// Desert
+
+vec3 sandColor(float n) { return mix(vec3(0.400, 0.215, 0.115), vec3(0.590, 0.365, 0.215), n); }
+
+/// Beds of red, rust and cream sandstone, slightly warped.
+vec3 strata(vec3 world, vec3 rock) {
+    float warp = texture(noiseMap, world.xz * 0.012).b, y = world.y * 0.135 + warp * 0.45;
+    float broad = texture(noiseMap, vec2(0.13, y * 0.19)).b, thin = texture(noiseMap, vec2(world.x * 0.004 + world.z * 0.003 + 0.6, y * 0.83)).b, grain = texture(noiseMap, vec2(world.x + world.z, world.y) * 0.19).b;
+    vec3 c = mix(rock * vec3(0.62, 0.52, 0.55), rock * vec3(1.35, 1.30, 1.25), smoothstep(0.36, 0.64, broad));
+    c = mix(c, vec3(0.70, 0.50, 0.33), smoothstep(0.60, 0.68, thin) * 0.75);
+    return c * (0.72 + 0.56 * grain) * (1 - 0.35 * smoothstep(0.40, 0.34, thin));
+}
+
+/// Wind-rippled sand, red rock where it is steep, and clear water where the snowy courses have ice.
+vec3 desertGround(vec3 world, vec3 V, float dist, vec3 N, float steep, float ice, float powder, float groove, float shadow, float ao) {
+    vec3 sun = u.sun.xyz, direct = u.sunColor.rgb * u.sun.w * shadow; float n = texture(noiseMap, world.xz * 0.021).b, mid = texture(noiseMap, world.xz * 0.17).b;
+    float phase = (world.z * 0.92 + world.x * 0.39) * 5.6 + n * 26, ripple = cos(phase) * (1 - smoothstep(0.6, 2.4, fwidth(phase))) * smoothstep(0.30, 0.55, mid + 0.25 * powder) * (1 - ice);
+    vec3 Ns = normalize(N + vec3(0.39, 0, 0.92) * ripple * mix(0.13, 0.26, powder));
+    vec3 ambient = (u.ambient.rgb * (0.75 + 0.35 * Ns.y) + vec3(0.045, 0.030, 0.018)) * ao, sand = sandColor(saturate(n * 0.55 + mid * 0.45 + ripple * 0.06)) * mix(1.06, 0.94, powder) * (1 - 0.40 * groove);
+    sand = mix(sand, vec3(0.300, 0.175, 0.085), smoothstep(0.0, 0.6, ice) * 0.8);       // damp at the water's edge
+    vec3 H = normalize(V + sun), color = sand * (direct * saturate((dot(Ns, sun) + 0.10) / 1.10) + ambient) + direct * vec3(0.10, 0.07, 0.04) * pow(saturate(dot(Ns, H)), 18.0);
+    float bare = smoothstep(0.15, 0.24, steep + (mid - 0.5) * 0.12) * max(u.rock.w * smoothstep(0.35, 0.9, powder), smoothstep(0.26, 0.40, steep));
+    if (bare > 0.002) {
+        vec4 f = texture(noiseMap, vec2(world.x + world.z, world.y) * vec2(0.13, 0.31)); vec3 Nr = normalize(N + vec3(f.r - 0.5, (f.b - 0.5) * 0.6, f.g - 0.5) * 0.9);
+        vec3 rock = mix(strata(world, u.rock.rgb), sandColor(mid), smoothstep(0.80, 0.92, Nr.y + (f.b - 0.5) * 0.25));
+        color = mix(color, rock * (direct * saturate(dot(Nr, sun) * 0.92 + 0.08) + ambient), bare);
+    }
+    float wet = smoothstep(0.45, 0.75, ice) * (1 - smoothstep(0.14, 0.24, steep));
+    if (wet > 0.002) {
+        float t = u.camera.w; vec4 a = texture(noiseMap, world.xz * 0.16 + vec2(t * 0.012, t * 0.05)), b = texture(noiseMap, world.xz * 0.43 + vec2(-t * 0.02, t * 0.09));
+        vec3 Nw = normalize(N + vec3(a.r + b.r - 1, 0, a.g + b.g - 1) * 0.16), R = reflect(-V, Nw), Hw = normalize(V + sun); R.y = abs(R.y);
+        vec3 body = mix(vec3(0.080, 0.330, 0.300), vec3(0.012, 0.130, 0.165), smoothstep(0.75, 1.0, ice)) * (direct * 0.55 + ambient * 1.4);
+        body = mix(body, skyGradient(R) * mix(0.6, 0.95, shadow), saturate(0.06 + 0.94 * pow(1 - saturate(dot(Nw, V)), 4.0))) + direct * 3.0 * pow(saturate(dot(Nw, Hw)), 260.0);
+        body += vec3(0.50, 0.60, 0.55) * (direct * 0.5 + ambient) * smoothstep(0.60, 0.74, a.b * 0.5 + b.b * 0.5) * 0.35;
+        color = mix(color, body, wet * 0.95);
+    }
+    return color;
+}
+
+// Skate park
+
+vec3 neonTone(float k) { k = fract(k) * 4; return k < 1 ? vec3(0.022, 0.290, 0.350) : k < 2 ? vec3(0.330, 0.040, 0.170) : k < 3 ? vec3(0.620, 0.220, 0.030) : vec3(0.130, 0.080, 0.360); }
+
+/// Bold flat shapes, as if rolled on with house paint: islands of colour with an outline.
+vec3 mural(vec3 wall, vec2 p, float amount) {
+    float a = texture(noiseMap, p * 0.0125).b, b = texture(noiseMap, p * 0.0094 + 0.43).b, e = fwidth(a) + fwidth(b) + 0.002;
+    float one = smoothstep(0.570 - e, 0.570 + e, a), two = smoothstep(0.585 - e, 0.585 + e, b), edge = max(1 - smoothstep(0.004, 0.006 + e, abs(a - 0.570)), 1 - smoothstep(0.004, 0.006 + e, abs(b - 0.585)));
+    vec3 c = mix(wall, neonTone(floor(p.y * 0.0125) * 0.25 + 0.05), one * amount); c = mix(c, neonTone(floor(p.y * 0.0125) * 0.25 + 0.55), two * amount);
+    return mix(c, vec3(0.86, 0.84, 0.80), edge * amount * 0.8);
+}
+
+/// Smooth concrete with murals on the run, neon along its edges, grass beyond, and a glowing slick surface where the snowy courses have ice.
+vec3 parkGround(vec3 world, vec3 V, float dist, vec3 N, float steep, float ice, float powder, float groove, float shadow, float ao) {
+    vec3 sun = u.sun.xyz, direct = u.sunColor.rgb * u.sun.w * shadow, ambient = (u.ambient.rgb * (0.80 + 0.35 * N.y) + 0.030) * ao; float low = texture(noiseMap, world.xz * 0.037).b, fine = texture(noiseMap, world.xz * 0.61).b;
+    vec2 q = world.xz / vec2(4.0, 4.0), g = abs(fract(q) - 0.5); float soft = fwidth(q.x) + fwidth(q.y), joint = smoothstep(0.488 - soft, 0.496, max(g.x, g.y)) * (1 - smoothstep(0.25, 0.9, soft));
+    vec3 concrete = vec3(0.300, 0.305, 0.345) * (0.78 + 0.28 * low + 0.18 * fine) * (0.94 + 0.12 * hash21(floor(q))), run = mural(concrete, world.xz, 0.86) * (1 - 0.45 * joint) * (1 + 0.35 * groove);
+    float off = smoothstep(0.10, 0.16, powder); vec3 grass = mix(vec3(0.022, 0.095, 0.045), vec3(0.085, 0.235, 0.085), saturate(low * 0.5 + fine * 0.7 - 0.1));
+    vec3 ground = mix(run, mix(grass, concrete * 0.8, smoothstep(0.24, 0.36, steep) * 0.7), off); float gloss = (1 - off) * 0.5;
+    vec3 R = reflect(-V, N), H = normalize(V + sun); R.y = abs(R.y); float fres = pow(1 - saturate(dot(N, V)), 4.0);
+    vec3 color = ground * (direct * saturate((dot(N, sun) + 0.12) / 1.12) + ambient * 1.25) + (skyGradient(R) * 0.40 * fres + direct * 0.30 * pow(saturate(dot(N, H)), 60.0)) * gloss;
+    float line = smoothstep(0.012, 0.022, powder) * (1 - smoothstep(0.075, 0.095, powder)) * (1 - ice);
+    color += line * mix(vec3(0.05, 0.85, 1.05), vec3(1.10, 0.16, 0.62), step(0.5, fract(world.z / 96))) * 0.95;       // neon along both edges
+    float slick = ice * (1 - smoothstep(0.16, 0.30, steep));
+    if (slick > 0.002) {
+        float v = world.z * 0.22 + abs(fract(world.x / 4.4) - 0.5) * 1.6 + u.camera.w * 0.9, w = fwidth(v), arrow = mix(0.35, smoothstep(0.0, w + 0.02, abs(fract(v) - 0.5) - 0.32), saturate(1.4 - w * 2));
+        vec3 body = vec3(0.020, 0.070, 0.200) * (direct + ambient * 2) + vec3(0.02, 0.42, 0.85) * arrow * 0.80; color = mix(color, body + skyGradient(R) * (0.10 + 0.8 * fres), slick * 0.92);
+    }
+    return color;
+}
+
+/// Offices after dark. `material` 0 is plain wall; `lamps` is the light the windows give.
+vec3 litWindows(float material, vec2 q, out vec3 lamps) {
+    lamps = vec3(0); if (material < 1.5) return vec3(1);
+    vec2 g = fract(q), cell = floor(q); float soft = fwidth(q.x) + fwidth(q.y), seen = 1 - smoothstep(0.7, 1.8, soft), r = hash21(cell), s = hash21(cell + 17.0), hole = smoothstep(0.0, 0.05 + soft, min(min(g.x - 0.12, 0.88 - g.x), min(g.y - 0.22, 0.84 - g.y))), on = step(0.60, r);
+    lamps = mix(0.40 * 0.42, hole * on, seen) * mix(mix(vec3(1.0, 0.62, 0.26), vec3(0.62, 0.80, 1.0), step(0.7, s)), vec3(1.0, 0.30, 0.70), step(0.94, s)) * (0.25 + 0.75 * s);
+    return vec3(1 - 0.75 * hole * seen);
+}
+
+/// Painted walls (1), offices (2) and corrugated steel (3).
+vec3 parkWall(vec3 albedo, float material, vec3 world, vec3 N, out vec3 shine) {
+    float along = abs(N.x) > 0.5 ? world.z : world.x;
+    if (material > 2.5) { float v = along * 3.2, w = fwidth(v); return albedo * mix(1.0, 0.72 + 0.40 * smoothstep(0.25, 0.45, abs(fract(v) - 0.5)), saturate(1.2 - w)) * (0.85 + 0.3 * texture(noiseMap, vec2(along, world.y) * 0.12).b); }
+    if (material > 1.5) { vec3 lamps; albedo *= litWindows(material, vec2(along, world.y) / vec2(2.4, 3.4), lamps); shine = lamps * 0.8; return albedo; }
+    return mural(albedo, vec2(along * 4.0, world.y * 6.0 + world.z * 0.2), 1.0);
+}
 #endif
 
 // MARK: Sky
@@ -203,13 +291,18 @@ void main() {
     N = normalize(N + vec3(f.r - 0.5, 0, f.g - 0.5) * 0.9 + vec3(n.r - 0.5, 0, n.g - 0.5) * 0.6);
     float lit = smoothstep(-0.05, 0.55, dot(N, u.sun.xyz)), rock = 1.0 - smoothstep(0.50, 0.66, N.y + (f.b - 0.5) * 0.5 + (n.b - 0.5) * 0.3), away = length(local.xz);
     vec3 albedo = mix(vec3(0.92, 0.94, 1.0), mix(vec3(0.20, 0.21, 0.27), u.rock.rgb, 0.6) * (0.75 + 0.5 * texture(noiseMap, vec2(local.y * 0.006, 0.3)).b), rock);
-    if (u.glow.w > 0.5) {       // the far towers of the lost city
+    vec3 shine = vec3(0);
+    if (u.glow.w > 2.5) {       // a city at night, its lights coming on
+        N = normalize(N0); lit = saturate(dot(N, u.sun.xyz)); vec3 lamps; albedo = tint * litWindows(material, vec2(abs(N.x) > 0.5 ? local.z : local.x, local.y) / vec2(11, 15), lamps); shine = lamps * 1.3;
+    } else if (u.glow.w > 1.5) {       // buttes and mesas
+        N = normalize(N0); lit = saturate(dot(N, u.sun.xyz) * 1.1); albedo = mix(strata(local * vec3(0.06, 0.085, 0.06), u.rock.rgb), sandColor(f.b), smoothstep(0.5, 0.8, N.y));
+    } else if (u.glow.w > 0.5) {       // the far towers of the lost city
         vec3 G = normalize(N0); vec2 q = vec2(abs(G.x) > 0.5 ? local.z : local.x, local.y) / vec2(11, 15);
         float green = smoothstep(0.50, 0.66, texture(noiseMap, q * vec2(0.045, 0.02)).b);
         lit = saturate(dot(G, u.sun.xyz)); vec3 front = facade(tint, material, q, smoothstep(0.52, 0.60, texture(noiseMap, q * 0.04 + 0.3).b), vec3(texture(noiseMap, q * 0.062 + 0.37).b, texture(noiseMap, q * 0.9).b, texture(noiseMap, q * vec2(0.16, 0.026) + 0.71).b));
         albedo = mix(material > 0.5 ? front : tint, vec3(0.07, 0.13, 0.05), green * 0.8 * step(0.5, material));
     }
-    vec3 col = albedo * (u.sunColor.rgb * u.sun.w * 0.80 * lit + u.ambient.rgb * 1.15);
+    vec3 col = albedo * (u.sunColor.rgb * u.sun.w * 0.80 * lit + u.ambient.rgb * 1.15) + shine;
     float fog = 0.36 + 0.22 * smoothstep(1100.0, 2200.0, away) + 0.42 * (1.0 - smoothstep(-230.0, 40.0, local.y)) + 1.0 - smoothstep(960.0, 1080.0, away);
     if (u.glow.w > 0.5) fog += 0.4 * (1.0 - smoothstep(-310.0, -170.0, local.y));       // no tower shows its foot
     color = vec4(mix(col, fogColor(dir), saturate(fog)), 1);
@@ -238,7 +331,7 @@ void main() {
     vec4 n1 = texture(noiseMap, world.xz * 0.055), n2 = texture(noiseMap, world.xz * vec2(0.31, 0.23));
     vec2 ripple = ((n1.rg - 0.5) * 0.34 + (n2.rg - 0.5) * 0.36 * (1.0 - smoothstep(20.0, 90.0, dist))) * mix(0.55, 1.25, powder) * (1.0 - ice * 0.86);
     float line = (world.x + world.z * 0.06) * 2.0 * PI / 0.30;
-    ripple.x += cos(line) * 0.16 * (1.0 - smoothstep(0.5, 2.2, fwidth(line))) * (1.0 - powder) * (1.0 - ice) * smoothstep(0.35, 0.6, n1.b) * (1.0 - u.glow.w);
+    ripple.x += cos(line) * 0.16 * (1.0 - smoothstep(0.5, 2.2, fwidth(line))) * (1.0 - powder) * (1.0 - ice) * smoothstep(0.35, 0.6, n1.b) * step(u.glow.w, 0.5);
 
     // Carved grooves.
     vec2 tuv = vec2(world.x / 128.0 + 0.5, world.z / 64.0); float groove = 0.0, behind = world.z - u.trail.x;
@@ -251,7 +344,13 @@ void main() {
     N = normalize(N + vec3(ripple.x, 0, ripple.y));
 
     float shadow = min(b.z, sunShadow(world + N * 0.05, m.r)), ao = b.w * mix(0.55, 1.0, m.g) * (1.0 - groove * 0.35), NL = dot(N, sun); vec3 H = normalize(V + sun);
-    if (u.glow.w > 0.5) { color = vec4(applyFog(wildGround(world, V, dist, N, 1.0 - level, ice, powder, groove, shadow, ao), world), 1); return; }
+    if (u.glow.w > 0.5) {
+        float steep = 1.0 - level; vec3 ground;
+        if (u.glow.w > 2.5) ground = parkGround(world, V, dist, normalize(mix(N, normalize(vec3(b.x, level, b.y)), 0.85)), steep, ice, powder, groove, shadow, ao);
+        else if (u.glow.w > 1.5) ground = desertGround(world, V, dist, N, steep, ice, powder, groove, shadow, ao);
+        else ground = wildGround(world, V, dist, N, steep, ice, powder, groove, shadow, ao);
+        color = vec4(applyFog(ground, world), 1); return;
+    }
 
     // Snow: light scatters inside it, so shading wraps and shadows glow blue.
     float wrap = saturate((NL + 0.22) / 1.22);
@@ -313,7 +412,8 @@ void main() { vec3 n; gl_Position = u.shadow[int(push.value.x)] * vec4(place(n),
 OUT(0) vec3 world; OUT(1) vec3 N0; OUT(2) vec4 tint; OUT(3) vec3 local; OUT(4) flat vec3 look; OUT(5) float gloss; OUT(6) flat float material; layout(location = 0) out vec4 color;
 void main() {
     vec3 N = normalize(N0); float shadow = sunShadow(world + N * 0.12, 1.0), glow = look.z; vec3 albedo = tint.rgb * (0.82 + 0.36 * look.y);
-    if (glow < 0.0) albedo *= u.rock.rgb * 2.0;       // rocks match the cliffs of their course
+    vec3 shine = vec3(0);
+    if (glow < 0.0 && u.glow.w < 2.5) albedo *= u.glow.w > 1.5 ? strata(world, u.rock.rgb) * 2.0 : u.rock.rgb * 2.0;       // rocks match the cliffs of their course
     float n = texture(noiseMap, world.xz * 0.21 + world.y * 0.13).b;
     if (glow > 0.0 && glow < 1.0) {        // a fish: scales, rayed fins, gill cover, spots and a crisp eye
         vec2 q = local.zy; float e = distance(q, vec2(-0.415, 0.040)), aa = fwidth(e) + 0.001, near = 1.0 - smoothstep(0.004, 0.02, fwidth(q.x) + fwidth(q.y));
@@ -327,12 +427,16 @@ void main() {
         albedo = mix(vec3(0.80, 0.55, 0.16), albedo, smoothstep(0.029 - aa, 0.029 + aa, e)); albedo = mix(vec3(0.01, 0.01, 0.015), albedo, smoothstep(0.018 - aa, 0.018 + aa, e));
     }
     float cover = smoothstep(0.56, 0.72, N.y * 0.60 + n * 0.42) * tint.a;       // tint.a says how readily snow settles here
-    if (u.glow.w > 0.5) {
+    if (u.glow.w > 2.5) { cover = 0.0; if (material > 0.5) albedo = parkWall(albedo, material, world, N, shine); }
+    else if (u.glow.w > 1.5) {
+        if (material > 1.5) albedo = strata(world, u.rock.rgb) * (0.8 + 0.5 * tint.r); else if (material > 0.5) albedo *= 0.72 + 0.56 * texture(noiseMap, vec2(world.x + world.z, world.y * 1.4) * 0.35).b;
+        cover *= 0.85; albedo = mix(albedo, sandColor(n), cover);
+    } else if (u.glow.w > 0.5) {
         if (material > 0.5) albedo = wildWall(albedo, material, world, N, tint.a);
         cover = smoothstep(0.42, 0.62, N.y * 0.42 + n * 0.50) * tint.a; albedo = mix(albedo, mossColor(texture(noiseMap, world.xz * 0.8 + world.y * 0.5).b), cover);
     } else albedo = mix(albedo, vec3(0.92, 0.95, 1.0), cover);
     vec3 col = shadeObject(albedo, N, world, gloss * (1.0 - cover), shadow, mix(0.25, 0.4, cover), 0.5);
-    if (gloss > 0.98) col += tint.rgb * mix(0.9, 2.2, u.zenith.w);       // lamplight
+    col += shine; if (gloss > 0.98) col += tint.rgb * mix(0.9, 2.2, u.zenith.w);       // lamplight
     col += albedo * max(glow, 0.0) * (0.55 + 0.25 * sin(u.camera.w * 4.0 + world.z));
     color = vec4(applyFog(col, world), 1);
 }
@@ -419,10 +523,13 @@ void main() {
 OUT(0) vec2 uv; OUT(1) vec4 tint; OUT(2) vec3 world;
 void main() {
     uv = vec2(gl_VertexIndex & 1, gl_VertexIndex >> 1) * 2.0 - 1.0; float f = float(gl_InstanceIndex), t = u.camera.w; const float box = 26.0;
-    vec3 r = vec3(hash21(vec2(f, 1.7)), hash21(vec2(f, 5.1)), hash21(vec2(f, 9.3))), p = r * box + vec3(sin(t * 0.7 + f) * 0.5 + t * 0.8, -t * (1.1 + r.x) * (1.0 - 0.88 * u.glow.w), cos(t * 0.6 + f) * 0.5);
+    vec3 r = vec3(hash21(vec2(f, 1.7)), hash21(vec2(f, 5.1)), hash21(vec2(f, 9.3))), p = r * box + vec3(sin(t * 0.7 + f) * 0.5 + t * 0.8, -t * (1.1 + r.x) * (1.0 - 0.88 * min(u.glow.w, 1.0)), cos(t * 0.6 + f) * 0.5);
     p = u.camera.xyz + (fract((p - u.camera.xyz) / box) - 0.5) * box; float dist = distance(p, u.camera.xyz);
     world = p + (u.camRight.xyz * uv.x + u.camUp.xyz * uv.y) * (0.012 + 0.014 * r.y); tint = vec4(1, 1, 1, smoothstep(0.8, 3.0, dist) * (1.0 - smoothstep(9.0, 13.0, dist)) * 0.65);
-    if (u.glow.w > 0.5) tint = vec4(1.5, 1.5, 0.7, tint.a * max(0.0, 0.38 + 0.54 * sin(t * 1.3 + f)));       // pollen drifting in the light
+    if (u.glow.w > 1.5) {       // blown dust, or motes catching the lights
+        bool dust = u.glow.w < 2.5; float seen = tint.a / 0.65; world = p + (u.camRight.xyz * uv.x + u.camUp.xyz * uv.y) * (dust ? 0.008 + 0.012 * r.y : 0.012);
+        tint = vec4(dust ? vec3(1.05, 0.72, 0.42) : mix(vec3(1.4, 0.5, 1.2), vec3(0.4, 1.3, 1.5), step(0.5, r.z)), seen * (dust ? 0.45 : max(0.0, 0.2 + 0.4 * sin(t * 1.1 + f))));
+    } else if (u.glow.w > 0.5) tint = vec4(1.5, 1.5, 0.7, tint.a * max(0.0, 0.38 + 0.54 * sin(t * 1.3 + f)));       // pollen drifting in the light
     gl_Position = u.viewProj * vec4(world, 1);
 }
 #endif
@@ -430,7 +537,7 @@ void main() {
 OUT(0) vec2 uv; OUT(1) vec4 tint; OUT(2) vec3 world; layout(location = 0) out vec4 color;
 void main() {
     float r = length(uv); if (r > 1.0) discard;
-    vec3 tone = u.glow.w > 0.5 && tint.r <= 1.0 ? tint.rgb * vec3(0.34, 0.36, 0.17) : tint.rgb;       // torn moss, not snow
+    vec3 tone = u.glow.w > 0.5 && tint.r <= 1.0 ? tint.rgb * (u.glow.w > 2.5 ? vec3(0.55, 0.60, 0.80) : u.glow.w > 1.5 ? vec3(0.80, 0.52, 0.27) : vec3(0.34, 0.36, 0.17)) : tint.rgb;       // dust, sand or torn moss, not snow
     float a = 1.0 - r * r; a *= a * tint.a; vec3 V = normalize(world - u.camera.xyz);
     // Lit tops and blue undersides keep spray readable against white snow.
     vec3 light = u.ambient.rgb * 1.15 + mix(0.12, 1.0, smoothstep(-0.9, 0.7, uv.y)) * u.sunColor.rgb * u.sun.w * (0.46 + 0.6 * pow(saturate(dot(V, u.sun.xyz)), 5.0));

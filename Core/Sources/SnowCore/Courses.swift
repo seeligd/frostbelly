@@ -66,7 +66,7 @@ public enum Courses {
         ],
         treeDensity: 0.62,
         powers: [(.speed, 185, -5), (.magnet, 405, 0), (.speed, 655, 0), (.jump, 675, 5), (.magnet, 985, -3), (.speed, 1105, -6), (.jump, 1365, 4)],
-        pits: [Pit(d: 1112, length: 11, bridge: (u: -5, half: 3))], tunnel: Tunnel(start: 760, end: 1065, side: -1),
+        pits: [Pit(d: 1112, length: 11, bridge: (u: -5, half: 3))], tunnels: [Tunnel(start: 760, end: 1065, side: -1)],
         arches: [452], spires: [SIMD3(300, 9, 3.4), SIMD3(1335, 10, 4)],
         landscape: Landscape(trees: SIMD4(0.55, 0.3, 0.13, 0.02), rock: SIMD3(0.25, 0.25, 0.30), bare: 0.6, crags: 6))
 
@@ -128,7 +128,7 @@ public enum Courses {
         trees: [], treeDensity: 0.55,
         powers: [(.speed, 165, 0), (.magnet, 340, 0), (.jump, 550, -3), (.speed, 730, 0), (.magnet, 905, 0), (.jump, 1035, 3), (.speed, 1230, 0), (.speed, 1430, -3)],
         sideSlope: 0.85,
-        pits: [Pit(d: 618, length: 10, u: -6, width: 9), Pit(d: 1508, length: 13, bridge: (u: 4, half: 2.8))], tunnel: Tunnel(start: 840, end: 1115, side: -1, offset: 25),
+        pits: [Pit(d: 618, length: 10, u: -6, width: 9), Pit(d: 1508, length: 13, bridge: (u: 4, half: 2.8))], tunnels: [Tunnel(start: 840, end: 1115, side: -1, offset: 25)],
         arches: [215, 520, 1200, 1400], spires: [SIMD3(535, 7, 4), SIMD3(1030, 8, 4.4), SIMD3(1145, -7, 3.4), SIMD3(1440, 7, 3.8), SIMD3(1448, 8.5, 2.8)],
         landscape: Landscape(trees: SIMD4(0.2, 0.55, 0.05, 0.2), rock: SIMD3(0.17, 0.20, 0.27), bare: 0.9, crags: 13, peaks: 17, peakHeight: 1.15))
 
@@ -163,11 +163,11 @@ public enum Courses {
         powers: [(.jump, 150, -3), (.speed, 345, 4), (.magnet, 565, 0), (.speed, 760, 0), (.jump, 880, 0), (.magnet, 1160, 2), (.speed, 1300, 4), (.jump, 1535, 2), (.speed, 1640, 3), (.jump, 1715, 0)],
         sideSlope: 1.15,
         pits: [Pit(d: 472, length: 12, u: 5, width: 9), Pit(d: 1020, length: 15, bridge: (u: -4, half: 2.3)), Pit(d: 1665, length: 16, bridge: (u: 4, half: 2.3))],
-        tunnel: Tunnel(start: 1170, end: 1480, side: -1),
+        tunnels: [Tunnel(start: 1170, end: 1480, side: -1)],
         arches: [215, 690, 930, 1620], spires: [SIMD3(405, -7, 4.2), SIMD3(645, 5.5, 3.6), SIMD3(1100, -6.5, 4), SIMD3(1108, -8, 2.8), SIMD3(1395, 6, 4.4), SIMD3(1800, 9, 5)],
         landscape: Landscape(trees: SIMD4(0.25, 0.6, 0, 0.15), rock: SIMD3(0.19, 0.19, 0.24), bare: 0.9, crags: 13, peaks: 29, peakHeight: 1.3))
 
     /// From easiest to hardest.
-    public static let all = [powderMeadow, silverRiver, firstLight, lanternLakes, longWayDown, blueIceCanyon, splitPeak, lostCity, auroraPlunge, razorbackRidge]
+    public static let all = [powderMeadow, silverRiver, firstLight, lanternLakes, longWayDown, mirageCanyon, blueIceCanyon, splitPeak, lostCity, neonBowl, auroraPlunge, razorbackRidge]
     public static func named(_ id: String) -> CourseSpec? { all.first { $0.id == id } }
 }

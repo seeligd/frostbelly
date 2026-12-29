@@ -43,7 +43,7 @@ public struct FishLine: Sendable {
     }
 }
 
-public enum Sky: Sendable { case morning, midday, dusk, aurora, dawn, golden, overcast, moonlit, twilight, ember, jungle }
+public enum Sky: Sendable { case morning, midday, dusk, aurora, dawn, golden, overcast, moonlit, twilight, ember, jungle, desert, neon }
 
 public struct CourseSpec: Sendable {
     public var id: String, name: String, level: String, sky: Sky, length: Float, seed: Int32
@@ -58,7 +58,7 @@ public struct CourseSpec: Sendable {
     public var powers: [(PowerKind, Float, Float)] = []
     /// How steep the valley sides get (rise over run).
     public var sideSlope: Float = 0.62
-    public var pits: [Pit] = [], tunnel: Tunnel? = nil
+    public var pits: [Pit] = [], tunnels: [Tunnel] = []
     /// Ice arches over the run, by distance, and ice spires as (distance, offset, height).
     public var arches: [Float] = [], spires: [SIMD3<Float>] = []
     public var branches: [Branch] = [], ribbons: [IceRibbon] = [], ridges: [Ridge] = [], drops: [Drop] = [], islands: [Island] = []
@@ -230,9 +230,10 @@ public final class Course: @unchecked Sendable {
         return (h, simd_normalize(SIMD3(-hx / Self.spacing, 1, hz / Self.spacing)))
     }
 
-    /// What a racer at height `y` stands on: a bridge if it is above one, otherwise the snow.
+    /// What a racer at height `y` stands on: a bridge or the roof of a tube if it is above one, otherwise the snow.
     public func ground(x: Float, z: Float, y: Float) -> (height: Float, normal: SIMD3<Float>, deck: Bool) {
         for k in decks { if let s = k.surface(x: x, z: z), y > s.height - 0.9 { return (s.height, s.normal, true) } }
+        if let s = roof(x: x, z: z), y > s.height - 0.5 { return (s.height, s.normal, true) }
         let s = surface(x: x, z: z)
         return (s.height, s.normal, false)
     }
@@ -244,13 +245,27 @@ public final class Course: @unchecked Sendable {
     }
 
     /// Centre line and floor of the tunnel. `covered` is true once it has left the run and has a roof.
-    public func tunnelPath(_ d: Float) -> (x: Float, floor: Float, open: Float, covered: Bool)? {
-        guard let t = spec.tunnel, d > t.start, d < t.end else { return nil }
+    public func tunnelPath(_ d: Float) -> (x: Float, floor: Float, open: Float, covered: Bool, onRun: Bool)? {
+        guard let t = spec.tunnels.first(where: { d > $0.start && d < $0.end }) else { return nil }
         let k = (d - t.start) / (t.end - t.start), f = frame(d), mouth = lerp(halfWidth(t.start), halfWidth(t.end), k) * 0.55
+        let i = clamp(d + Self.startMargin, 0, Float(profile.count - 2)), n = Int(i), floor = lerp(profile[n], profile[n + 1], i - Float(n)) - 0.3
+        if t.onRun { return (f.x + t.offset, floor, smoothstep(t.start, t.start + 9, d) * (1 - smoothstep(t.end - 9, t.end, d)), d > t.start + 9 && d < t.end - 9, true) }
         let away = lerp(mouth, t.offset, smoothstep(0, 0.35, k) * (1 - smoothstep(0.65, 1, k)))
-        let i = clamp(d + Self.startMargin, 0, Float(profile.count - 2)), n = Int(i)
-        return (f.x + t.side * away, lerp(profile[n], profile[n + 1], i - Float(n)) - 0.3,
-                smoothstep(0, 0.10, k) * (1 - smoothstep(0.90, 1, k)), away > f.y + 4.5)
+        return (f.x + t.side * away, floor,
+                smoothstep(0, 0.10, k) * (1 - smoothstep(0.90, 1, k)), away > f.y + 4.5, false)
+    }
+
+    /// The top of a tube, where there is one overhead.
+    func roof(x: Float, z: Float) -> (height: Float, normal: SIMD3<Float>)? {
+        guard let t = tunnelPath(-z), t.covered, abs(x - t.x) < Tunnel.ridable, let next = tunnelPath(-z + 1) else { return nil }
+        let dx = x - t.x, up = Tunnel.shell(dx)
+        return (t.floor + up, simd_normalize(SIMD3(0.795 * dx / (up - 2.5), 1, next.floor - t.floor)))
+    }
+
+    /// Whether a racer is inside a tube, rather than on its roof or beside it. Nil where there is none.
+    public func inTube(_ p: SIMD3<Float>) -> Bool? {
+        guard let t = tunnelPath(-p.z), t.covered else { return nil }
+        let dx = p.x - t.x; return abs(dx) <= Tunnel.half + 0.3 && p.y - t.floor < Tunnel.shell(dx) - 0.5
     }
 
     public func iciness(x: Float, z: Float) -> Float {
@@ -347,9 +362,10 @@ public final class Course: @unchecked Sendable {
         }
     }
 
-    /// Height for things that float over the run: bridges count, holes do not.
+    /// Height for things that float over the run: bridges and the roofs of tubes count, holes do not.
     private func rideHeight(x: Float, d: Float) -> Float {
         for k in decks { if let s = k.surface(x: x, z: -d) { return s.height } }
+        if let r = roof(x: x, z: -d) { return r.height }
         return pitRim(x: x, z: -d) ?? surface(x: x, z: -d).height
     }
 
@@ -446,7 +462,14 @@ public final class Course: @unchecked Sendable {
         }
     }
 
-    private func place(_ look: Obstacle.Look, x: Float, d: Float, size: Float, variant: Float) {
+    /// Whether there is water within a few steps, in the desert.
+    private func oasis(x: Float, d: Float) -> Bool {
+        spec.landscape.style == .desert && [SIMD2<Float>(0, 0), SIMD2(5, 0), SIMD2(-5, 0), SIMD2(0, 5), SIMD2(0, -5)].contains { iciness(x: x + $0.x, z: -d - $0.y) > 0.4 }
+    }
+
+    private func place(_ wanted: Obstacle.Look, x: Float, d: Float, size: Float, variant: Float) {
+        // Palms grow by the water.
+        let look = wanted.rawValue <= Obstacle.Look.snag.rawValue && oasis(x: x, d: d) ? .spruce : wanted
         let kind: Obstacle.Kind = look.rawValue <= Obstacle.Look.snag.rawValue ? .tree : look == .spire ? .ice : .rock
         let radius: Float, height: Float
         switch look {
@@ -500,7 +523,7 @@ public final class Course: @unchecked Sendable {
                 if away < 12, (spec.cabins + spec.snowmen).contains(where: { simd_length(SIMD2(d - $0.x, x - center($0.x) - $0.y)) < 7 }) || forks.contains(where: { simd_length(SIMD2(d - $0.d, x - $0.x)) < 6 }) { continue }
                 let grove = Noise.value(x / 26, d / 26, 13)
                 // The woods thicken away from the run, where nobody has to dodge them.
-                let density = spec.treeDensity * smoothstep(3, 22, away) * smoothstep(0.22 - 0.12 * smoothstep(12, 30, away), 0.62 - 0.2 * smoothstep(12, 30, away), grove) + 0.05
+                let density = spec.treeDensity * smoothstep(3, 22, away) * smoothstep(0.22 - 0.12 * smoothstep(12, 30, away), 0.62 - 0.2 * smoothstep(12, 30, away), grove) + 0.05 + (oasis(x: x, d: d) ? 0.35 : 0)
                 let roll = Noise.hash(i, j, 14), v = Noise.hash(i, j, 15)
                 if roll < density { place(species(Noise.value(x / 38, d / 38, spec.seed &+ 60) * 0.55 + Noise.hash(i, j, 18) * 0.45), x: x, d: d, size: 5 + 7.5 * v * lerp(0.6, 1, smoothstep(4, 25, away)), variant: v) }
                 else if roll > 0.982 - 0.02 * smoothstep(10, 24, away) {

@@ -63,11 +63,17 @@ void Racer::fall() {
 void Racer::ride() {
     auto t = course.tunnelPath(state.distance()); if (!t || state.finished) return;
     float dx = state.position.x - t->x, up = state.position.y - t->floor;
+    if (t->covered && ((up > Tunnel::shell(dx) - 0.5f && (t->onRun || fabs(dx) < Tunnel::ridable)) || (t->onRun && fabs(dx) > Tunnel::half + 0.25f))) {      // outside: ride the roof, or slide off the wall
+        if (!(fabs(dx) >= Tunnel::ridable && fabs(dx) < Tunnel::outside && up < Tunnel::headroom)) return;
+        state.position.x += (dx > 0 ? 1.f : -1.f) * min(0.12f, Tunnel::outside - fabs(dx)); if (state.velocity.x * dx < 0) state.velocity.x *= -0.2f;
+        return;
+    }
     if (!(fabs(dx) < Tunnel::half + 0.6f && up < Tunnel::headroom + 0.8f)) return;
     if (t->open > 0.5f && !state.airborne && !state.braking) state.velocity += RacerState::direction(state.heading) * (17 * max(0.f, 1 - state.speed() / 50) * dt);
     if (!t->covered) return;
     if (fabs(dx) > Tunnel::half) { state.position.x = t->x + (dx > 0 ? Tunnel::half : -Tunnel::half); if (state.velocity.x * dx > 0) state.velocity.x *= -0.2f; }
-    if (up > Tunnel::headroom - 1) { state.position.y = t->floor + Tunnel::headroom - 1; state.velocity.y = min(0.f, state.velocity.y); }
+    float ceiling = min(Tunnel::headroom - 1, Tunnel::shell(dx) - 0.9f);
+    if (up > ceiling) { state.position.y = t->floor + ceiling; state.velocity.y = min(0.f, state.velocity.y); }
 }
 
 /// How much further steering may turn the racer: all the way downhill, nothing once side-on to the hill.
@@ -233,7 +239,10 @@ Input Autopilot::input(const RacerState &s, const Course &c, const std::vector<u
         if (offset == 0 && !collected[i] && ahead > 5 && ahead < best && fabs(f.x - s.position.x) < ahead * 0.7f && (c.spec.branches.empty() || c.nearestLane(f.x, -f.z).index == laneAt(-f.z, c))) { best = ahead; target = f.x; }
     });
     float reach = min(best, look);
-    if (takesTunnel && c.spec.tunnel && s.distance() > c.spec.tunnel->start - 60) if (auto p = c.tunnelPath(max(d, c.spec.tunnel->start + 1))) { target = p->x; reach = max(look, c.spec.tunnel->start + 1 - s.distance()); }
+    if (takesTunnel) for (auto &t : c.spec.tunnels) if (s.distance() > t.start - 60 && s.distance() < t.end) {
+        if (auto p = c.tunnelPath(max(d, t.start + 1))) { target = p->x; reach = max(look, t.start + 1 - s.distance()); }
+        break;
+    }
     // Pits come first: line up with the bridge, or pass on the roomier side.
     for (auto &p : c.pits) if (p.lane == laneAt(p.d, c) && s.distance() < p.end() + 2 && s.distance() > p.d - 75) {
         float along = clamp(d, p.d - 2, p.end() + 2), u = p.bridged ? p.bridgeU : (p.u > 0 ? -1 : 1) * (c.lane(p.lane, p.d)->half * 0.5f + max(0.f, p.width / 2 - fabs(p.u)) * 0.5f);

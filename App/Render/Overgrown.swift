@@ -7,24 +7,24 @@ import SnowCore
 enum Overgrown {
     private static let stone = V4(0.40, 0.37, 0.28, 0.75), pale = V4(0.40, 0.375, 0.295, 0.65), dark = V4(0.020, 0.030, 0.026, 0), brick = V4(0.36, 0.20, 0.13, 0.5), concrete = V4(0.33, 0.36, 0.34, 0.6)
     private static let bark = V4(0.20, 0.145, 0.090, 0.65), deep = V3(0.016, 0.050, 0.014), leafy = V3(0.070, 0.165, 0.042), lime = V3(0.165, 0.275, 0.070), rope = V4(0.40, 0.29, 0.15, 0.2)
-    private static func h(_ a: Int, _ b: Int, _ seed: Int32) -> Float { Noise.hash(Int32(truncatingIfNeeded: a), Int32(truncatingIfNeeded: b), seed) }
+    static func h(_ a: Int, _ b: Int, _ seed: Int32) -> Float { Noise.hash(Int32(truncatingIfNeeded: a), Int32(truncatingIfNeeded: b), seed) }
 
     // MARK: Parts
 
-    private static func quad(_ m: inout MeshData, _ p: [V3], _ n: V3, _ c: V4, material: UInt8 = 0, normals: [V3]? = nil) {
+    static func quad(_ m: inout MeshData, _ p: [V3], _ n: V3, _ c: V4, material: UInt8 = 0, normals: [V3]? = nil, gloss: UInt8 = 10) {
         let i = UInt32(m.vertices.count)
-        for k in 0..<4 { m.vertices.append(MeshVertex(p[k], normals?[k] ?? n, c, extra: SIMD4(material, 0, 0, 10))) }
+        for k in 0..<4 { m.vertices.append(MeshVertex(p[k], normals?[k] ?? n, c, extra: SIMD4(material, 0, 0, gloss))) }
         let flip = simd_dot(simd_cross(p[1] - p[0], p[2] - p[0]), n) < 0
         m.indices += flip ? [i, i + 2, i + 1, i, i + 3, i + 2] : [i, i + 1, i + 2, i, i + 2, i + 3]
     }
 
-    private static func block(_ m: inout MeshData, _ lo: V3, _ hi: V3, _ c: V4, material: UInt8 = 0) {
+    static func block(_ m: inout MeshData, _ lo: V3, _ hi: V3, _ c: V4, material: UInt8 = 0, gloss: UInt8 = 10) {
         let from = m.vertices.count; m.box(lo, hi, c)
-        for i in from..<m.vertices.count { m.vertices[i].extra = SIMD4(material, 0, 0, 10) }
+        for i in from..<m.vertices.count { m.vertices[i].extra = SIMD4(material, 0, 0, gloss) }
     }
 
     /// A round limb through some points.
-    private static func tube(_ m: inout MeshData, _ p: [V3], _ r0: Float, _ r1: Float, sides: Int, _ c: V4, sway: Float = 0) {
+    static func tube(_ m: inout MeshData, _ p: [V3], _ r0: Float, _ r1: Float, sides: Int, _ c: V4, sway: Float = 0, gloss: UInt8 = 8, material: UInt8 = 0) {
         var last: [(V3, V3)] = []
         for i in p.indices {
             let along = simd_normalize(p[min(i + 1, p.count - 1)] - p[max(i - 1, 0)]), side = simd_normalize(simd_cross(along, abs(along.y) > 0.9 ? V3(1, 0, 0) : V3(0, 1, 0))), up = simd_cross(side, along)
@@ -32,7 +32,7 @@ enum Overgrown {
             let ring = (0..<sides).map { k -> (V3, V3) in let a = Float(k) / Float(sides) * 2 * .pi, n = side * cos(a) + up * sin(a); return (p[i] + n * r, n) }
             let s0 = UInt8(clamp(sway * Float(max(0, i - 1)) / Float(p.count - 1), 0, 1) * 255), s1 = UInt8(clamp(sway * t, 0, 1) * 255)
             if i > 0 { for k in 0..<sides {
-                let j = (k + 1) % sides, a = last[k], b = last[j], d = ring[k], e = ring[j], x = SIMD4<UInt8>(0, s0, 0, 8), y = SIMD4<UInt8>(0, s1, 0, 8)
+                let j = (k + 1) % sides, a = last[k], b = last[j], d = ring[k], e = ring[j], x = SIMD4<UInt8>(material, s0, 0, gloss), y = SIMD4<UInt8>(material, s1, 0, gloss)
                 let flip = simd_dot(simd_cross(b.0 - a.0, e.0 - a.0), a.1 + b.1) < 0
                 if flip { m.triangle(a.0, e.0, b.0, c, c, c, normals: (a.1, e.1, b.1), extra: (x, y, x)); m.triangle(a.0, d.0, e.0, c, c, c, normals: (a.1, d.1, e.1), extra: (x, y, y)) }
                 else { m.triangle(a.0, b.0, e.0, c, c, c, normals: (a.1, b.1, e.1), extra: (x, x, y)); m.triangle(a.0, e.0, d.0, c, c, c, normals: (a.1, e.1, d.1), extra: (x, y, y)) }
@@ -42,7 +42,7 @@ enum Overgrown {
     }
 
     /// A folded leaf facing `n`. `both` also draws its underside.
-    private static func leaf(_ m: inout MeshData, _ p: V3, _ dir: V3, _ n: V3, _ size: Float, _ c: V4, sway: Float = 0, wide: Float = 0.30, both: Bool = false) {
+    static func leaf(_ m: inout MeshData, _ p: V3, _ dir: V3, _ n: V3, _ size: Float, _ c: V4, sway: Float = 0, wide: Float = 0.30, both: Bool = false) {
         let side = simd_normalize(simd_cross(dir, n) + V3(1e-4, 0, 0)) * size * wide, tip = p + dir * size, l = p + dir * size * 0.45 + side, r = p + dir * size * 0.45 - side, k = SIMD4<UInt8>(0, UInt8(clamp(sway, 0, 1) * 255), 0, 26)
         let c0 = V4(c.xyz * 0.62, c.w)
         func face(_ a: V3, _ b: V3, _ ca: V4, _ cb: V4, _ n: V3) {
@@ -53,7 +53,7 @@ enum Overgrown {
     }
 
     /// Leaves around a dark heart, lit as one soft shape.
-    private static func clump(_ m: inout MeshData, _ c: V3, _ r: V3, leaves: Int, size: Float, seed: Int32, sway: Float = 0, hue: Float = 0.5) {
+    static func clump(_ m: inout MeshData, _ c: V3, _ r: V3, leaves: Int, size: Float, seed: Int32, sway: Float = 0, hue: Float = 0.5) {
         let rows = leaves > 40 ? 4 : 3, around = leaves > 40 ? 7 : 5, core = V4(deep, 0), k = SIMD4<UInt8>(0, UInt8(clamp(sway, 0, 1) * 255), 0, 0)
         func at(_ i: Int, _ j: Int) -> V3 { let a = Float(i % around) / Float(around) * 2 * .pi, b = Float(j) / Float(rows) * .pi; return V3(cos(a) * sin(b), cos(b), sin(a) * sin(b)) }
         for j in 0..<rows { for i in 0..<around {
@@ -81,7 +81,7 @@ enum Overgrown {
         }
     }
 
-    private static func placed(_ m: MeshData, at p: V3, yaw: Float, size: Float = 1) -> MeshData {
+    static func placed(_ m: MeshData, at p: V3, yaw: Float, size: Float = 1) -> MeshData {
         var out = m; let c = cos(yaw), s = sin(yaw)
         for i in out.vertices.indices {
             let v = out.vertices[i], q = V3(c * v.px + s * v.pz, v.py, -s * v.px + c * v.pz) * size + p
@@ -131,7 +131,7 @@ enum Overgrown {
     }
 
     /// Tall, with a crown of arching fronds.
-    private static func palm(_ l: Int) -> MeshData {
+    static func palm(_ l: Int) -> MeshData {
         var m = MeshData(); let top = V3(0.05, 0.80, 0.02), fronds = [12, 9, 6][l], parts = [9, 4, 2][l]
         tube(&m, [V3(0, -0.06, 0), V3(-0.02, 0.26, 0.01), V3(0.005, 0.55, 0.02), top], 0.024, 0.014, sides: [7, 4, 3][l], V4(0.27, 0.21, 0.13, 0.4))
         for i in 0..<fronds {
@@ -345,7 +345,7 @@ enum Overgrown {
     }
 
     /// Planks slung on ropes between four posts.
-    private static func bridge(_ d: Deck, _ m: inout MeshData) {
+    static func bridge(_ d: Deck, _ m: inout MeshData, vines: Bool = true) {
         let long = d.from.z - d.to.z, n = max(6, Int(long / 0.62)), wood = V4(0.33, 0.215, 0.115, 0.35)
         for i in 0..<n {
             let a = d.point((Float(i) + 0.06) / Float(n)), b = d.point((Float(i) + 0.94) / Float(n)), v = 0.7 + 0.6 * h(i, Int(d.from.z), 3), c = V4(wood.xyz * v, wood.w), over = 0.18 * h(i, 5, 3)
@@ -353,21 +353,21 @@ enum Overgrown {
         }
         for s in [Float(-1), 1] {
             let side = V3(s * (d.half + 0.12), 0, 0)
-            for t in [Float(0), 1] { let p = d.point(t) + side; tube(&m, [p - V3(0, 1.2, 0), p + V3(s * 0.05, 1.2, 0), p + V3(0, 2.7, 0)], 0.17, 0.13, sides: 6, bark); clump(&m, p + V3(0, 2.7, 0), V3(0.42, 0.28, 0.42), leaves: 44, size: 0.20, seed: Int32(t * 5 + s), sway: 0.2) }
+            for t in [Float(0), 1] { let p = d.point(t) + side; tube(&m, [p - V3(0, 1.2, 0), p + V3(s * 0.05, 1.2, 0), p + V3(0, 2.7, 0)], 0.17, 0.13, sides: 6, bark); if vines { clump(&m, p + V3(0, 2.7, 0), V3(0.42, 0.28, 0.42), leaves: 44, size: 0.20, seed: Int32(t * 5 + s), sway: 0.2) } }
             func hand(_ t: Float) -> V3 { d.point(t) + side + V3(0, 0.85 + 1.6 * pow(2 * t - 1, 2), 0) }
             tube(&m, (0...12).map { hand(Float($0) / 12) }, 0.045, 0.045, sides: 4, rope); tube(&m, (0...12).map { d.point(Float($0) / 12) + side - V3(0, 0.05, 0) }, 0.06, 0.06, sides: 4, rope)
             for i in 1..<Int(long / 1.4) { let t = Float(i) / Float(Int(long / 1.4)); tube(&m, [hand(t), d.point(t) + side], 0.022, 0.022, sides: 3, rope) }
-            for i in 0..<Int(long / 0.8) { let t = (Float(i) + 0.5) / Float(Int(long / 0.8)), q = h(i, 9, Int32(s) + 5); vine(&m, (q < 0.4 ? hand(t) : d.point(t) + side) - V3(0, 0.06, 0), 0.5 + 2.6 * q, leaves: 7, size: 0.26, seed: Int32(i), thick: 0.018) }
+            for i in 0..<(vines ? Int(long / 0.8) : 0) { let t = (Float(i) + 0.5) / Float(Int(long / 0.8)), q = h(i, 9, Int32(s) + 5); vine(&m, (q < 0.4 ? hand(t) : d.point(t) + side) - V3(0, 0.06, 0), 0.5 + 2.6 * q, leaves: 7, size: 0.26, seed: Int32(i), thick: 0.018) }
         }
     }
 
     /// Weathered timber over each jump, with a bright lip.
-    static func ramps(_ course: Course) -> MeshData {
+    static func ramps(_ course: Course, wood: V3 = V3(0.40, 0.27, 0.15)) -> MeshData {
         var m = MeshData()
         for k in course.kickers {
             let n = Int(k.length / 0.42), across = max(2, Int(k.width / 1.5)), lane = course.lane(k.lane, k.d)!.x + k.u
             for i in 0..<n {
-                let d0 = k.d - 0.25 - k.length * Float(i) / Float(n), d1 = d0 - k.length / Float(n) * 0.90, lip = i < 2, v = 0.65 + 0.6 * h(i, Int(k.d), 6), c = lip ? V4(0.95, 0.36, 0.05, 0) : V4(V3(0.40, 0.27, 0.15) * v, 0.25), jog = (h(i, Int(k.d), 7) - 0.5) * 0.5
+                let d0 = k.d - 0.25 - k.length * Float(i) / Float(n), d1 = d0 - k.length / Float(n) * 0.90, lip = i < 2, v = 0.65 + 0.6 * h(i, Int(k.d), 6), c = lip ? V4(0.95, 0.36, 0.05, 0) : V4(wood * v, 0.25), jog = (h(i, Int(k.d), 7) - 0.5) * 0.5
                 func p(_ j: Int, _ d: Float) -> V3 { let x = lane + jog + (Float(j) / Float(across) - 0.5) * k.width; return V3(x, course.surface(x: x, z: -d).height + 0.05, -d) }
                 for j in 0..<across { quad(&m, [p(j, d0), p(j + 1, d0), p(j + 1, d1), p(j, d1)], course.surface(x: p(j, d0).x, z: -d0).normal, c) }
             }
@@ -381,7 +381,7 @@ enum Overgrown {
         for p in spec.pits where p.bridge == nil { Structures.warn(course, p, &m) }
         for (i, a) in spec.arches.enumerated() { if i % 2 == 0 { aqueduct(course, a, &m) } else { root(course, a, &m) } }
         for r in spec.ruins { ruin(course, r, &m) }
-        if let t = spec.tunnel { Structures.tube(course, t, &m, colors: (V3(0.10, 0.06, 0.045), brick.xyz * 0.8, V3(0.30, 0.25, 0.18)), gloss: 14) }
+        for t in spec.tunnels { Structures.tube(course, t, &m, colors: (V3(0.10, 0.06, 0.045), brick.xyz * 0.8, V3(0.30, 0.25, 0.18)), gloss: 14) }
         for f in course.forks { Structures.sign(course, f.branch, V3(f.x, course.surface(x: f.x, z: -f.d).height, -f.d), &m) }
         var d: Float = 100
         while d < spec.length - 40 { if !spec.arches.contains(where: { abs($0 - d) < 22 }) { garland(course, d, &m) }; d += 47 }
@@ -398,7 +398,7 @@ enum Overgrown {
     private static let tones: [V4] = [concrete, V4(0.42, 0.35, 0.23, 0.6), V4(0.35, 0.18, 0.12, 0.6), V4(0.47, 0.46, 0.40, 0.6), V4(0.19, 0.24, 0.27, 0.5), V4(0.40, 0.25, 0.15, 0.6), V4(0.20, 0.33, 0.32, 0.6)]
 
     /// An upright drum, or a mast when `r1` is small.
-    private static func drum(_ m: inout MeshData, _ at: V3, _ r0: Float, _ r1: Float, _ tall: Float, sides: Int, _ c: V4, material: UInt8 = 0, cap: Bool = true) {
+    static func drum(_ m: inout MeshData, _ at: V3, _ r0: Float, _ r1: Float, _ tall: Float, sides: Int, _ c: V4, material: UInt8 = 0, cap: Bool = true) {
         func p(_ k: Int, _ r: Float, _ y: Float) -> V3 { let a = (Float(k) + 0.5) / Float(sides) * 2 * .pi; return at + V3(cos(a) * r, y, sin(a) * r) }
         for k in 0..<sides {
             let a = (Float(k) + 1) / Float(sides) * 2 * .pi
@@ -505,7 +505,7 @@ enum Overgrown {
 
     /// Towers on both sides of the valley. They are too far away to need shadows.
     static func towers(_ course: Course) -> MeshData {
-        var m = MeshData(); guard course.spec.landscape.overgrown else { return m }
+        var m = MeshData()
         let wheels = [SIMD2<Float>(350, 1), SIMD2(1110, -1)]
         for w in wheels { let x = course.center(w.x) + w.y * 58, r: Float = 17; wheel(&m, V3(x, course.surface(x: x, z: -w.x).height + r * 1.45, -w.x), r) }
         for i in 0..<Int((course.length + 130) / 34) { for s in [Float(-1), 1] {

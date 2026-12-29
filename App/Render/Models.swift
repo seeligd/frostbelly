@@ -168,7 +168,7 @@ enum Models {
 
     /// A ring of peaks 1-2.3 km away, relative to the camera.
     static func mountains(_ land: Landscape) -> MeshData {
-        if land.overgrown { return Overgrown.skyline() }
+        if let skyline = land.style.skyline { return skyline }
         let around = 640, out = 64, shift = Float(land.peaks) * 3.7
         func point(_ i: Int, _ j: Int) -> V3 {
             let a = Float(i % around) / Float(around) * 2 * .pi, t = Float(j) / Float(out - 1), r = 950 + 1350 * t
@@ -198,7 +198,7 @@ enum Models {
 
     /// Blue dye across each jump, so the lip reads against white snow. Built in world space.
     static func kickerPaint(_ course: Course) -> MeshData {
-        if course.spec.landscape.overgrown { return Overgrown.ramps(course) }
+        switch course.spec.landscape.style { case .snow: break; case .city: return Overgrown.ramps(course); case .desert: return Overgrown.ramps(course, wood: V3(0.27, 0.085, 0.045)); case .park: return SkatePark.ramps(course) }
         var m = MeshData(); let blue = rgb(0.03, 0.22, 0.75)
         for k in course.kickers {
             for (d, w) in [(k.d - 0.75, Float(0.42)), (k.d - k.length * 0.5, 0.16)] {

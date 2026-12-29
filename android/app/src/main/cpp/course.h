@@ -19,8 +19,12 @@ struct Ridge {
 };
 struct Drop { float d, height; };
 struct Island { float d, u, radius, height; int trees; };
-struct Tunnel { float start, end, side, offset; static constexpr float half = 4.4f, headroom = 6.4f; };
-struct Landscape { V4 trees; V3 rock; float bare, crags; int peaks; float peakHeight; bool overgrown; };
+struct Tunnel {
+    float start, end, side, offset; bool onRun; static constexpr float half = 4.4f, headroom = 6.4f, ridable = 4.2f, outside = 5.3f;
+    static float shell(float dx) { return 2.5f + 4.52f * std::sqrt(std::max(0.f, 1 - dx * dx / 25.7f)); }
+};
+struct Landscape { V4 trees; V3 rock; float bare, crags; int peaks; float peakHeight; int style; };      // style: 0 snow, 1 overgrown city, 2 desert, 3 skate park
+constexpr int styleCount = 4;
 struct Ruin { float d, side, away, length; int floors; static constexpr float depth = 7; };
 struct PathNode { float d, x, width; };
 enum class Style { easy, fish, fast };
@@ -29,12 +33,12 @@ struct Branch {
     std::vector<PathNode> path; std::vector<Kicker> kickers; std::vector<IcePatch> ice; std::vector<IceRibbon> ribbons; std::vector<FishLine> fish;
     std::vector<V3> rocks, trees; std::vector<Power> powers; std::vector<Pit> pits;
 };
-enum class Sky { morning, midday, dusk, aurora, dawn, golden, overcast, moonlit, twilight, ember, jungle };
+enum class Sky { morning, midday, dusk, aurora, dawn, golden, overcast, moonlit, twilight, ember, jungle, desert, neon };
 
 struct CourseSpec {
     std::string id, name, level, recordKey; Sky sky; float length; int32_t seed; float treeDensity, sideSlope;
     std::vector<Section> sections; std::vector<Kicker> kickers; std::vector<IcePatch> ice; std::vector<FishLine> fish;
-    std::vector<V3> rocks, trees; std::vector<Power> powers; std::vector<Pit> pits; std::optional<Tunnel> tunnel;
+    std::vector<V3> rocks, trees; std::vector<Power> powers; std::vector<Pit> pits; std::vector<Tunnel> tunnels;
     std::vector<float> arches; std::vector<V3> spires; std::vector<IceRibbon> ribbons; std::vector<Ridge> ridges; std::vector<Drop> drops;
     std::vector<Island> islands; std::vector<V2> cabins, snowmen; std::vector<Ruin> ruins; Landscape landscape; std::vector<Branch> branches;
     static std::vector<CourseSpec> read(Reader &);
@@ -48,7 +52,7 @@ struct PowerUp { int kind; V3 position; };
 struct Surface { float height; V3 normal; bool deck = false; };
 struct Lane { float x, half; };
 struct NearLane { int index; float x, half; };
-struct TunnelPoint { float x, floor, open; bool covered; };
+struct TunnelPoint { float x, floor, open; bool covered, onRun; };
 struct Fork { int branch; float x, d; };
 
 /// A bridge deck: a second surface above the terrain.
@@ -84,6 +88,8 @@ public:
     Surface ground(float x, float z, float y) const;
     std::optional<float> pitRim(float x, float z) const;
     std::optional<TunnelPoint> tunnelPath(float d) const;
+    std::optional<Surface> roof(float x, float z) const;
+    std::optional<bool> inTube(V3 p) const;       // inside a tube, rather than on its roof or beside it; nothing where there is none
     float iciness(float x, float z) const;
     float powder(float x, float z) const;
 
@@ -101,7 +107,7 @@ private:
         int c = bucket(z); for (int i = std::max(0, c - 1); i <= std::min(int(b.size()) - 1, c + 1); i++) for (int o : b[i]) body(o);
     }
     Section section(float d) const;
-    bool inRuin(float x, float d) const;
+    bool inRuin(float x, float d) const; bool oasis(float x, float d) const;
     float pitMask(float x, float d) const;
     float rideHeight(float x, float d) const;
     float rawHeight(float x, float d, bool withPits = true) const;
