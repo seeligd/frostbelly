@@ -20,7 +20,7 @@ public struct RacerInput: Sendable, Equatable {
 }
 
 public enum RacerEvent: Sendable, Equatable {
-    case jumped(Float), landed(Float), hitTree(Float), hitRock(Float), fish(Int), power(Int), tricked(Flick), landedTricks(Int), tumbled, comboLost, fell, finished, respawned
+    case jumped(Float), landed(Float), hitTree(Float), hitRock(Float), fish(Int), power(Int), tricked(Flick), landedTricks(Int), noRoom, tumbled, comboLost, fell, finished, respawned
 }
 
 /// Everything about a racer that a replay, ghost or remote player needs.
@@ -57,6 +57,9 @@ public struct Racer: Sendable {
     /// Paddling pushes hardest from a standstill and fades to nothing at this speed (m/s).
     public static let paddleLimit: Float = 12
     static let trickDuration: Float = 0.62, signatureDuration: Float = 0.85
+    /// Low down, the signature move speeds up to fit the air that is left, but never beyond this.
+    static let quickestSignature: Float = 0.5
+    private var trickLength: Float?
     static let noseDrop: Float = 0.20
     static let gravity = SIMD3<Float>(0, -9.81, 0)
 
@@ -340,13 +343,17 @@ public struct Racer: Sendable {
         if queueTime <= 0 { queued = nil }
         guard state.airborne else { return }
         if let trick = state.trick {
-            state.trickProgress += dt / length(of: trick)
+            state.trickProgress += dt / (trickLength ?? length(of: trick))
             if state.trickProgress >= 1 { complete(trick) }
         }
         if state.trick == nil, let f = queued, state.airTime > 0.05 {
             queued = nil
-            // Taps are easy to make by accident, so this one only starts with room to finish it.
-            if f == .signature, !hasAir(for: length(of: f)) { return }
+            trickLength = length(of: f)
+            if f == .signature {
+                // Taps are easy to make by accident, so this one only starts with room to finish it.
+                let room = airLeft(upTo: length(of: f)); guard room > Self.quickestSignature * 0.95 else { events.append(.noRoom); return }
+                trickLength = max(Self.quickestSignature, room)
+            }
             state.trick = f; state.trickProgress = 0
             events.append(.tricked(f))
         }
@@ -362,9 +369,15 @@ public struct Racer: Sendable {
 
     private func length(of trick: Flick) -> Float { (trick == .signature ? Self.signatureDuration : Self.trickDuration) * handling.trickTime }
 
-    private func hasAir(for time: Float) -> Bool {
-        let p = state.position + state.velocity * time + Self.gravity * (time * time / 2)
-        return p.y > course.surface(x: p.x, z: p.z).height + 0.1
+    /// Seconds until touchdown, looking no further ahead than `limit`.
+    private func airLeft(upTo limit: Float) -> Float {
+        var t: Float = 0, y = state.position.y
+        while t < limit {
+            let next = min(limit, t + 0.05), p = state.position + state.velocity * next + Self.gravity * (next * next / 2)
+            if p.y < course.ground(x: p.x, z: p.z, y: max(y, p.y)).height + 0.1 { return t }
+            t = next; y = p.y
+        }
+        return limit
     }
 
     private mutating func complete(_ trick: Flick) {

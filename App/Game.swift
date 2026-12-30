@@ -222,6 +222,7 @@ final class Game {
             case .landedTricks(let n):
                 particles.sparkle(at: p + V3(0, 0.5, 0), velocity: v)
                 if live { audio?.play(.power); input.haptic(0.6); say(n > 1 ? "\(n)x combo boost!" : "\(lastTrick.map(character.name(of:)) ?? "Trick") boost!") }
+            case .noRoom: puppet.wobble = 1; if live { input.haptic(0.2) }
             case .tumbled:
                 shake = max(shake, 0.7); puppet.spin = 1
                 particles.burst(at: p, velocity: v, count: 60, power: 3)

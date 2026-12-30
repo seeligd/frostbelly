@@ -41,12 +41,12 @@ final class TouchMetalView: MTKView {
         super.didMoveToWindow()
         if let s = window?.windowScene?.screen { onScreen?(self, s.maximumFramesPerSecond) }
     }
-    private var steering: UITouch?, origin: CGFloat = 0, began: TimeInterval = 0, moved = false, jumps = [UITouch: (CGPoint, TimeInterval)]()
+    private var steering: UITouch?, origin: CGFloat = 0, began: TimeInterval = 0, slid: CGFloat = 0, jumps = [UITouch: (CGPoint, TimeInterval)]()
 
     override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
         for t in touches {
             let x = t.location(in: self).x
-            if input?.mode == .touch, steering == nil, x < bounds.midX { steering = t; origin = x; began = t.timestamp; moved = false } else { jumps[t] = (t.location(in: self), t.timestamp) }
+            if input?.mode == .touch, steering == nil, x < bounds.midX { steering = t; origin = x; began = t.timestamp; slid = 0 } else { jumps[t] = (t.location(in: self), t.timestamp) }
         }
         input?.touchJump = !jumps.isEmpty
     }
@@ -61,14 +61,16 @@ final class TouchMetalView: MTKView {
         }
         guard let s = steering, touches.contains(s) else { return }
         let dx = s.location(in: self).x - origin
-        if abs(dx) > 8 { moved = true }
+        slid = max(slid, abs(dx))
         input?.touchSteer = Float(dx / 70)
     }
     override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) {
         if let s = steering, touches.contains(s) {
             steering = nil; input?.touchSteer = 0
-            if !moved, s.timestamp - began < 0.25, s.phase == .ended { input?.tapJump() }     // a quick tap hops on either side
+            if slid < 20, s.timestamp - began < 0.25, s.phase == .ended { input?.tapJump(loose: slid > 8) }     // a quick tap hops on either side; in the air it may slide a little
         }
+        // Over before the game looked: still a tap.
+        for t in touches { if let (_, start) = jumps[t], t.phase == .ended, t.timestamp - start < 0.05 { input?.tapJump(loose: false) } }
         touches.forEach { jumps[$0] = nil }; input?.touchJump = !jumps.isEmpty
     }
     override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent?) { touchesEnded(touches, with: event) }

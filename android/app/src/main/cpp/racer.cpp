@@ -193,16 +193,29 @@ void Racer::leap(float charge) {
     state.charging = false; state.charge = 0;
 }
 float Racer::trickLength(Flick f) const { return (f == Flick::signature ? 0.85f : 0.62f) * handling.trickTime; }
-bool Racer::hasAir(float t) const { V3 p = state.position + state.velocity * t + gravity * (t * t / 2); return p.y > course.surface(p.x, p.z).height + 0.1f; }
+/// Seconds until touchdown, looking no further ahead than `limit`.
+float Racer::airLeft(float limit) const {
+    float t = 0, y = state.position.y;
+    while (t < limit) {
+        float next = min(limit, t + 0.05f); V3 p = state.position + state.velocity * next + gravity * (next * next / 2);
+        if (p.y < course.ground(p.x, p.z, max(y, p.y)).height + 0.1f) return t;
+        t = next; y = p.y;
+    }
+    return limit;
+}
 
 void Racer::updateTricks(Flick flick) {
     if (flick != Flick::none) { queued = flick; queueTime = 0.35f; }
     queueTime -= dt; if (queueTime <= 0) queued = Flick::none;
     if (!state.airborne) return;
-    if (state.trick != Flick::none) { state.trickProgress += dt / trickLength(state.trick); if (state.trickProgress >= 1) complete(state.trick); }
+    if (state.trick != Flick::none) { state.trickProgress += dt / (trickTime > 0 ? trickTime : trickLength(state.trick)); if (state.trickProgress >= 1) complete(state.trick); }
     if (state.trick == Flick::none && queued != Flick::none && state.airTime > 0.05f) {
         Flick f = queued; queued = Flick::none;
-        if (f == Flick::signature && !hasAir(trickLength(f))) return;       // easy to tap by accident, so only with room to finish it
+        trickTime = trickLength(f);
+        if (f == Flick::signature) {        // easy to tap by accident, so only with room to finish it; low down it speeds up to fit
+            float room = airLeft(trickTime); if (room <= 0.5f * 0.95f) { events.push_back({Event::noRoom}); return; }
+            trickTime = max(0.5f, room);
+        }
         state.trick = f; state.trickProgress = 0; events.push_back({Event::tricked, 0, int(f)});
     }
 }

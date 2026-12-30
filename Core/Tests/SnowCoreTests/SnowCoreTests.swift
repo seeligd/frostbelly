@@ -112,6 +112,22 @@ final class SnowCoreTests: XCTestCase {
         XCTAssertFalse(r.events.contains(.tumbled)); XCTAssertEqual(r.state.tricks, 0)
     }
 
+    /// Tapping at any height either lands the move or says there is no room, whatever is left of the jump.
+    func testLateTapsSpeedUpOrAreRefusedButNeverTumble() {
+        for h in [Handling.penguin, .capybara, .walrus] {
+            var landed = 0, refused = 0
+            for wait in stride(from: Float(0.05), to: 1.6, by: 0.05) {
+                var r = fly(h); run(&r, seconds: wait) { _ in RacerInput() }
+                guard r.state.airborne else { break }
+                run(&r, seconds: 0.05) { _ in RacerInput(jump: true) }; guard r.state.airborne else { break }
+                r.step(RacerInput()); run(&r, seconds: 2) { _ in RacerInput() }
+                XCTAssertFalse(r.events.contains(.tumbled), "tapped after \(wait) s")
+                if r.events.contains(.noRoom) { refused += 1; XCTAssertEqual(r.state.tricks, 0) } else { landed += 1; XCTAssertEqual(r.state.tricks, 1, "tapped after \(wait) s") }
+            }
+            XCTAssertGreaterThan(landed, 2); XCTAssertGreaterThan(refused, 2)
+        }
+    }
+
     func testFlickInTheAirIsNotMistakenForATap() {
         var r = fly()
         run(&r, seconds: 0.08) { _ in RacerInput(jump: true) }      // the finger lands, then flicks away

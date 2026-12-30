@@ -14,6 +14,8 @@ struct RacerVisual {
 /// Turns simulation states into a lively character. Works the same for the player, a ghost or a remote racer.
 struct Puppet {
     var squash: Float = 0, spin: Float = 0
+    /// Set to 1 for a quick rock from side to side: a tap that came too late for a trick.
+    var wobble: Float = 0
     private(set) var lean: Float = 0
     private var bodyUp = V3(0, 1, 0), bodyPitch: Float = 0, airPose: Float = 0
     private var scarf = Scarf()
@@ -32,7 +34,7 @@ struct Puppet {
         bodyPitch += ((flying > 0 ? clamp(climb * 0.8 + 0.12, -0.7, 0.6) : 0) - bodyPitch) * ease(6)
         lean += (s.steer * (0.20 + 0.40 * smoothstep(4, 22, s.speed)) - lean) * ease(10)
         squash += ((s.charging ? s.charge * 0.75 : 0) - squash) * ease(s.charging ? 14 : 7)
-        spin = max(0, spin - dt * 1.5)
+        spin = max(0, spin - dt * 1.5); wobble = max(0, wobble - dt * 2.4)
 
         let fwd = course.facing(s.heading, up: bodyUp, at: s.position, tubed: s.tubed && !s.airborne), right = simd_cross(fwd, bodyUp)
         let whirl = spin * spin * 2 * Float.pi
@@ -55,7 +57,7 @@ struct Puppet {
             }
         }
         let frame = M4.basis(x: right, y: bodyUp, z: -fwd, origin: s.position - bodyUp * 0.035)
-        let still = M4.rotate(bodyPitch * (character == .walrus ? 1 - show : 1), V3(1, 0, 0)) * M4.rotate(-lean, V3(0, 0, 1)) * M4.rotate(whirl, V3(0, 1, 0))
+        let still = M4.rotate(bodyPitch * (character == .walrus ? 1 - show : 1), V3(1, 0, 0)) * M4.rotate(sin((1 - wobble) * 4 * .pi) * wobble * 0.45 - lean, V3(0, 0, 1)) * M4.rotate(whirl, V3(0, 1, 0))
         let stretch = M4.scale(V3(1 + squash * 0.13, 1 - squash * 0.24, 1 + squash * 0.05)), centre = V3(0, 0.38, 0)
         let root = frame * M4.pivot(centre, flip * still) * stretch
         let rig = character.rig

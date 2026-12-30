@@ -21,7 +21,9 @@ final class InputController {
     func flicked(_ f: Flick) { flick = f }
     func takeFlick() -> Flick? { defer { flick = nil }; return flick }
     private var hopUntil: CFTimeInterval = 0
-    func tapJump() { hopUntil = CACurrentMediaTime() + 0.05 }
+    private var looseTap = false
+    /// `loose`: the finger slid a little, which in the air is still a tap for a trick but on the snow is steering.
+    func tapJump(loose: Bool) { hopUntil = CACurrentMediaTime() + 0.05; looseTap = loose }
     var mode: SteeringMode { SteeringMode(rawValue: UserDefaults.standard.string(forKey: "steering") ?? "") ?? .touch }
     private var sensitivity: Float { let v = UserDefaults.standard.float(forKey: "sensitivity"); return v > 0 ? v : 1 }
     private var keySteer: Float = 0, lastPoll = CACurrentMediaTime(), pauseWasDown = false, viewWasDown = false
@@ -95,6 +97,7 @@ final class InputController {
 
     func poll(airborne: Bool) -> RacerInput {
         let now = CACurrentMediaTime(), dt = Float(min(0.1, now - lastPoll)); lastPoll = now
+        if looseTap, !airborne { hopUntil = 0 }; looseTap = false
         var out = RacerInput(steer: 0, brake: touchBrake, paddle: touchPaddle, jump: touchJump || now < hopUntil)
         #if os(iOS)
         if mode == .tilt, let s = sideways {

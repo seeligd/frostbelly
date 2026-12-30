@@ -22,7 +22,7 @@ struct PaddleFeel {
 struct Input { float steer = 0; bool brake = false, paddle = false, jump = false; Flick flick = Flick::none; };
 
 struct Event {
-    enum Type { jumped, landed, hitTree, hitRock, fish, power, tricked, landedTricks, tumbled, comboLost, fell, finished, respawned } type;
+    enum Type { jumped, landed, hitTree, hitRock, fish, power, tricked, landedTricks, noRoom, tumbled, comboLost, fell, finished, respawned } type;
     float amount = 0; int index = 0;
 };
 
@@ -50,11 +50,11 @@ public:
     void respawn();
     V3 position(const Pulled &) const;
 private:
-    float stuck = 0, queueTime = 0, reward = 0; Flick queued = Flick::none; bool pressedInAir = false;
+    float stuck = 0, queueTime = 0, reward = 0, trickTime = 0; Flick queued = Flick::none; bool pressedInAir = false;
     struct { float time = 0; int tricks = 0; float boost = 0; } unsettled;
     void fall(); void ride(); void ground(const Input &); void air(); void updateJump(const Input &); void leap(float); void updateTricks(Flick);
     void loseCombo(); void complete(Flick); void settleTricks(); void collectPowers(); void contact(); void enterOrLeaveTube(); void tubeContact(); void faceForwards(); float wallRoom(float runs) const; void collide(); void collectFish();
-    float turnRoom() const; float trickLength(Flick) const; bool hasAir(float) const; V3 mouth() const { return state.position + (state.tubed && !state.airborne ? state.normal : V3{0, 1, 0}) * 0.45f; }
+    float turnRoom() const; float trickLength(Flick) const; float airLeft(float limit) const; V3 mouth() const { return state.position + (state.tubed && !state.airborne ? state.normal : V3{0, 1, 0}) * 0.45f; }
 };
 
 /// Drives the title-screen demo and proves in tests that courses can be finished. `route` is a Branch style, or -1.

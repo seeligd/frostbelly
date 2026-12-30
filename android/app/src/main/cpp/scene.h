@@ -65,6 +65,6 @@ public:
 class Puppet {
     V3 bodyUp{0, 1, 0}; float bodyPitch = 0, airPose = 0; Scarf scarf;
 public:
-    float squash = 0, spin = 0, lean = 0;
+    float squash = 0, spin = 0, wobble = 0, lean = 0;
     void pose(Visual &out, const RacerState &, int character, const Rig &, float dt, float t, const Course &);
 };

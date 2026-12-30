@@ -85,20 +85,21 @@ class Controls(private val context: Context, private val settings: Settings) : S
     // MARK: Fingers in a race. The left half steers; everywhere else jumps when held and does tricks when flicked.
 
     private class Press(var x: Float, var y: Float, var start: Long)
-    private var steering = -1; private var origin = 0f; private var began = 0L; private var moved = false; private val presses = HashMap<Int, Press>(); private val density = context.resources.displayMetrics.density
+    private var steering = -1; private var origin = 0f; private var began = 0L; private var slid = 0f; private val presses = HashMap<Int, Press>(); private val density = context.resources.displayMetrics.density
     fun touch(e: MotionEvent, width: Int) {
         val i = e.actionIndex; val id = e.getPointerId(i)
         when (e.actionMasked) {
-            MotionEvent.ACTION_DOWN, MotionEvent.ACTION_POINTER_DOWN -> if (!settings.tilt && steering < 0 && e.getX(i) < width / 2) { steering = id; origin = e.getX(i); began = e.eventTime; moved = false } else { presses[id] = Press(e.getX(i), e.getY(i), e.eventTime); hold(JUMP, true) }
+            MotionEvent.ACTION_DOWN, MotionEvent.ACTION_POINTER_DOWN -> if (!settings.tilt && steering < 0 && e.getX(i) < width / 2) { steering = id; origin = e.getX(i); began = e.eventTime; slid = 0f } else { presses[id] = Press(e.getX(i), e.getY(i), e.eventTime); hold(JUMP, true) }
             MotionEvent.ACTION_MOVE -> for (k in 0 until e.pointerCount) {
                 val p = e.getPointerId(k); val x = e.getX(k) / density; val y = e.getY(k) / density
-                if (p == steering) { val dx = x - origin / density; if (abs(dx) > 8) moved = true; steer(dx / 70); continue }
+                if (p == steering) { val dx = x - origin / density; slid = maxOf(slid, abs(dx)); steer(dx / 70); continue }
                 val from = presses[p] ?: continue; val dx = x - from.x / density; val dy = y - from.y / density
                 if (hypot(dx, dy) > 34 && e.eventTime - from.start < 300) { flick(direction(dx, dy)); presses -= p; hold(JUMP, presses.isNotEmpty()) }      // a flick, not a press
                 else if (e.eventTime - from.start >= 300) { from.x = e.getX(k); from.y = e.getY(k); from.start = e.eventTime - 150 }       // holding: allow a flick later
             }
             MotionEvent.ACTION_UP, MotionEvent.ACTION_POINTER_UP -> {
-                if (id == steering) { steering = -1; steer(0f); if (!moved && e.eventTime - began < 250) Native.act(Act.HOP) }       // a quick tap hops on either side
+                if (id == steering) { steering = -1; steer(0f); if (slid < 20 && e.eventTime - began < 250) Native.act(Act.HOP, if (slid > 8) 1f else 0f) }       // a quick tap hops on either side; in the air it may slide a little
+                presses[id]?.let { if (e.eventTime - it.start < 50) Native.act(Act.HOP) }       // over before the game looked: still a tap
                 presses -= id; hold(JUMP, presses.isNotEmpty()); if (e.actionMasked == MotionEvent.ACTION_UP) letGo()
             }
             MotionEvent.ACTION_CANCEL -> letGo()

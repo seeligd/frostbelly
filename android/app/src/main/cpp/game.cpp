@@ -8,7 +8,7 @@ using std::sin; using std::cos; using std::max; using std::min; using std::fabs;
 
 Input Controls::poll(bool airborne, float dt) {
     auto on = [&](int k) { return (held & k) != 0; }; Input o;
-    o.brake = on(brake) || on(down); o.paddle = on(paddle) || on(up); hop = max(0.f, hop - dt); o.jump = on(jump) || on(space) || hop > 0;
+    o.brake = on(brake) || on(down); o.paddle = on(paddle) || on(up); if (looseHop && !airborne) hop = 0; looseHop = false; hop = max(0.f, hop - dt); o.jump = on(jump) || on(space) || hop > 0;
     if (tilting) { float v = (tilt - neutral) / 0.46f * sensitivity, m = clamp((fabs(v) - 0.05f) / 0.95f, 0, 1); o.steer = (v < 0 ? -1 : 1) * std::pow(m, 1.25f); }
     else o.steer = clamp(steer * sensitivity, -1, 1);
     // Ramp digital keys so short taps make small corrections.
@@ -143,6 +143,7 @@ void Game::handleEvents() {
         case Event::tricked: lastTrick = Flick(e.index); sound(Audio::whoosh); break;
         case Event::landedTricks:
             particles.sparkle(p + V3{0, 0.5f, 0}, v); sound(Audio::power); if (live) { buzz(0.6f); say(e.index > 1 ? std::to_string(e.index) + "x combo boost!" : std::string(trickName(character, lastTrick)) + " boost!"); } break;
+        case Event::noRoom: puppet.wobble = 1; if (live) buzz(0.2f); break;
         case Event::tumbled: shake = max(shake, 0.7f); puppet.spin = 1; particles.burst(p, v, 60, 3); sound(Audio::crash); if (live) { buzz(1); say("Oof!"); } break;
         case Event::comboLost: if (live) say("Combo lost!"); break;
         case Event::fell: particles.burst(p, v * 0.3f, 40, 2); sound(Audio::whoosh); if (live) { buzz(1); say("Whoops!"); } break;

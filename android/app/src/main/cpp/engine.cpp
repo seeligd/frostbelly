@@ -78,7 +78,7 @@ public:
                 case rate: if (a > 1) { period = 1 / a; renderer->budget = 1000 / a; } return;
                 case front: active = true; audio.start(); return; case away: active = false; audio.stop(); if (game) { game->pause(); publish(); } return;
                 case see: view = View(int(clamp(a, 0, 2))); if (game) game->see(view); return;
-                case choose: who = int(clamp(a, 0, 2)); if (game) game->character = who; return; case flick: controls.flick = Flick(int(a)); return; case hop: controls.hop = 0.05f; return; case demo: autopilot = true; skip = a; if (game) { game->autopilot = true; game->start(false); } return; default: break;
+                case choose: who = int(clamp(a, 0, 2)); if (game) game->character = who; return; case flick: controls.flick = Flick(int(a)); return; case hop: controls.hop = 0.05f; controls.looseHop = a > 0; return; case demo: autopilot = true; skip = a; if (game) { game->autopilot = true; game->start(false); } return; default: break;
             }
             if (!game) return;
             switch (op) {

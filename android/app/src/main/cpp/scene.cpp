@@ -123,7 +123,7 @@ void Puppet::pose(Visual &out, const RacerState &s, int character, const Rig &ri
     bodyPitch += ((flying > 0 ? clamp(climb * 0.8f + 0.12f, -0.7f, 0.6f) : 0) - bodyPitch) * ease(6);
     lean += (s.steer * (0.20f + 0.40f * smoothstep(4, 22, s.speed())) - lean) * ease(10);
     squash += ((s.charging ? s.charge * 0.75f : 0) - squash) * ease(s.charging ? 14 : 7);
-    spin = max(0.f, spin - dt * 1.5f);
+    spin = max(0.f, spin - dt * 1.5f); wobble = max(0.f, wobble - dt * 2.4f);
 
     V3 fwd = course.facing(s.heading, bodyUp, s.position, s.tubed && !s.airborne), right = cross(fwd, bodyUp);
     // `show` rises and falls through a signature move; it drives the limbs and the yuzu.
@@ -141,7 +141,7 @@ void Puppet::pose(Visual &out, const RacerState &s, int character, const Rig &ri
         }
     }
     M4 frame = M4::basis(right, bodyUp, -fwd, s.position - bodyUp * 0.035f);
-    M4 still = M4::rotate(bodyPitch * (who == Who::walrus ? 1 - show : 1), X) * M4::rotate(-lean, Z) * M4::rotate(spin * spin * 2 * PI, Y);
+    M4 still = M4::rotate(bodyPitch * (who == Who::walrus ? 1 - show : 1), X) * M4::rotate(sin((1 - wobble) * 4 * PI) * wobble * 0.45f - lean, Z) * M4::rotate(spin * spin * 2 * PI, Y);
     M4 stretch = M4::scale({1 + squash * 0.13f, 1 - squash * 0.24f, 1 + squash * 0.05f}); V3 centre{0, 0.38f, 0};
     M4 root = frame * M4::pivot(centre, flip * still) * stretch;
     out.character = character; for (auto &b : out.bones) b = M4();

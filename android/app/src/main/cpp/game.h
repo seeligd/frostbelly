@@ -11,7 +11,7 @@ enum class Phase { title, tutorial, countdown, racing, paused, finished };
 struct Controls {
     enum Held { jump = 1, brake = 2, paddle = 4, left = 8, right = 16, up = 32, down = 64, space = 128, spinLeft = 256, spinRight = 512 };
     float steer = 0, tilt = 0, stick = 0, sensitivity = 1; int held = 0; bool tilting = false;
-    Flick flick = Flick::none; float hop = 0;
+    Flick flick = Flick::none; float hop = 0; bool looseHop = false;       // a tap that slid a little: only a trick, never a hop
     void recenter() { neutral = clamp(tilt, -0.25f, 0.25f); steer = 0; held = 0; }
     Input poll(bool airborne, float dt);
 private:
